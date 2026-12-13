@@ -1,26 +1,25 @@
 # Keeping intent true
 
-A record is true on the day it is written. The code moves, the product moves,
-and an error gets through. This page says how to keep a project's intent true
-from then on: what to do with the work nobody has done, with what changed
-under a record, with what the agents writing code reported, with an error that
-got through, and how to put a change before the person. Read
-[principles.md](principles.md) first: this page leans on principles 5, 9, 10
-and 12.
+A gap points to missing information. A changed source calls for a
+reread. A report tells you what someone tried on one change. A mistake
+that got through gives you a case to follow from the expectation to
+the implementation and back.
 
-## The work nobody has done
+Find the first place the two accounts diverged. [The principles](principles.md)
+explain who can settle each kind of disagreement.
 
-`intent gaps` lists four kinds:
+## Read the gaps
 
-- code no Description explains;
-- Behaviors and Assurances with no Check;
-- Checks that nothing applies: marked `test` with no test tied to them, or
-  marked `none yet`;
-- Descriptions that relate to nothing.
+`intent gaps` lists four kinds of missing information.
 
-The list is honest about what is missing, and it is not a to-do list to be
-emptied. Work through it with the person, who decides what matters first. The
-ways of emptying it wrongly are all easy:
+- Code files with no explanation.
+- Behaviors and Assurances with no readable Check.
+- Checks with no valid method, `none yet` or `test` without an active tie.
+- Descriptions with no linked `serves`, `follows`, `keeps`, `selects`
+  or `applies` relation. A `covers` line alone leaves this gap open.
+
+Decide with the person which gaps matter first. A false link gives
+every later agent a reason to trust the wrong record.
 
 | The gap | The wrong way to close it | The right way |
 | --- | --- | --- |
@@ -29,104 +28,131 @@ ways of emptying it wrongly are all easy:
 | A Description relates to nothing. | Add a `serves` line to the most plausible Behavior. | Read the code and find what it is for. If nothing fits, ask the person what the code is for. |
 | Code has no Description. | Write one from the file name. | Read the code. Write what it does, and say where the reason for its shape is not known. |
 
-A gap that shows is worth more than a link that is false. The false link will
-be followed by every agent that changes that code.
-
-Some records need no Check: nothing a competent agent might write would break
-them, or another record's Check already catches the mistake. Such a record
-stays on the list, because Intent keeps no note of why a Check is absent. Say
-the reason in the record, in a sentence, so that the next agent who opens it
-from the list finds a decision there and not a question.
+Some records need no Check. Another record's Check may already catch
+the mistake, or no plausible change would violate the claim. A Behavior
+or Assurance with no readable Check stays on the list. Put the reason
+in the record so the next reader can reconsider it as the code changes.
 
 ## What changed under a record
 
-Each record remembers what it was last read against: the code it explains,
-the records its relations name, and, for the Description of a test file, the
-Checks its tests decide. `intent drift` compares that with the files as they
-are now, uncommitted work included, and lists each record with a change under
-it and what the change is: code edited, code gone, a related record whose
-meaning changed, a Check that changed.
+A stamp records the sources an author last compared with a record.
+These include a file a Description explains, its `covers` targets,
+the records its relations name and the Checks named by `applies` or
+`selects`. `intent drift` compares the stamp with the working tree,
+including uncommitted edits.
 
-For each record on the list:
+The comparison depends on what the record names. A link to a Behavior
+tracks its prose. A change confined to a Check in that Behavior leaves
+the prose unchanged. A test Description that names the Check directly
+can show drift even when the record linked to the Behavior shows none.
 
-1. Read what changed. For code, read its diff. For a record, find which
-   section changed.
-2. Reread the whole record against its sources as they are now. Is each
-   sentence still true? Is each Check still the right one?
-3. Fix what is no longer true, by the rule of who owns it. How the code works
-   changed: the Description changes, and you change it. What a Behavior or an
-   Assurance says no longer matches the code: the code is wrong, or the person
-   has to decide. Do not bring the Behavior into line yourself.
-4. Run `intent stamp <id>`. Intent records that the record was read against
-   its sources as they are now. Never write a stamp by hand.
+If code moved, run `intent follow` first. Review the Descriptions it
+moved, the `covers` and stamp paths it updated and the moves it left
+unresolved. Settle those by inspecting the files and their Git history.
 
-Nothing checks that the reread happened. You are the only witness, and every
-agent after you relies on it: once a record is stamped, their answers stop
-saying it may be out of date.
+1. Read what changed. For code, read the diff. For a record, find
+   the section or Check that changed.
+2. Compare the whole record with its current sources. Reconsider each
+   Check and the observations needed to apply it.
+3. Correct a Description that misstates the code. If a Behavior or an
+   Assurance conflicts with the code, show the difference to the
+   person who can decide what should change.
+4. Run `intent stamp ID` only after the comparison. If you cannot
+   verify or correct the record, tell the person and leave the existing
+   stamp alone.
 
-- Stamp only a record you reread whole against its current sources.
-- Never stamp to empty the list. A record you could not verify stays
-  unstamped. That is its true state.
-- A record you found wrong and cannot fix now stays unstamped, and you tell
-  the person.
-
-When code was renamed or moved, run `intent follow` before anything else. It
-moves each Description with its code, from what git knows, and lists the moves
-it could not resolve for you to settle.
+Intent writes the stamp. Once it matches, later readers lose the
+warning about those sources. Nothing in the stamp establishes that
+the reread happened.
 
 ## What the agents writing code reported
 
-`intent reports` shows the kept reports, by Check, record, path or date. Each
-is one agent's account of one change. Nothing adds them up, and you should not
-either: three reports that say "held" do not make a Check pass.
+`intent reports` finds kept reports by Check, record, path or date.
+Each is one account of one change. Three earlier reports saying
+`held` cannot establish what the code does today.
 
-Read the end of each report first. That is where the agent handed on what it
-learned.
+In the checkout where the agent worked, use `intent reports --since
+YYYY-MM-DD`. Read the end of each report first. That is where the
+agent handed on what it learned. A Check filter can miss a test the
+agent discovered for a Check outside that change.
 
-**A test that applies a Check.** The agent names a Check and a test. Read the
-test. If that one test decides the whole claim, write the `applies` line in
-the Description of the test's file, with the test's name exactly as the file
-has it. If it decides less, do not write it, even when other tests decide the
-rest. Either split the Check, where its parts are claims of their own, or
-leave it without a line so that it keeps showing as a gap until one test
-decides all of it. An `applies` line for a partial test turns a partial result
-into "held" in every later report.
+**A test that applies a Check.** Read the named test. If it decides
+the whole claim, use its exact name in an `applies` line in the test
+file's Description. If it decides only part, explain what it misses in
+that Description and leave the tie out. Several partial tests can
+leave each other’s omissions hard to see. Split the Check only where
+the parts are claims in their own right.
 
-**Intent that looked missing, wrong or unclear.** Check each item against the
-code and the record. A Description that no longer matches is yours to fix. A
-Check that would have passed a mistake is yours to strengthen, and then to
-put to a judge other than you. A Behavior that was silent or wrong is the
-person's: bring them the case the agent ran into, since a concrete case is
-easier to decide than a general question.
+**Missing, wrong or unclear intent.** Compare each finding with the
+code and the record. Correct an inaccurate Description. Strengthen a
+Check that would admit a forbidden result and ask another reader to
+challenge it. Bring an open product decision to the person with the
+case the agent encountered.
 
-**Results.** A Check reported as failed, with the change kept anyway, is worth
-a look: either the code went in broken, or the Check asks more than its
-record. A Check reported as "did not decide" or "not applied" by one agent
-after another has a reason nobody has fixed: no test, or a claim nothing
-can decide. Find the reason.
+**Results.** Read the evidence beside the result. A kept report can
+describe a failed attempt. Find out what happened to the change before
+concluding that a failure shipped. If the same Check keeps coming back
+without a decision, follow the reason. For `not applied`, the agent
+may have lacked a runner or found that the change never reached the
+case. For `did not decide`, find the observation the attempt lacked.
+
+**The claim at the time.** Read the original claim beside the result.
+The code can move while the Check stays put. A Check can also change
+its Evidence, section or named test while keeping its ID. Look for
+separate warnings about the code and the Check's [basis](../spec/reports.md#basis).
+Both comparisons end at submission. Read the current Check before
+deciding which observations still apply.
+
+Suppose the original test watched through the first return. Today's
+Check asks for an hour of further observation. Keep the earlier account
+intact and obtain evidence for the extra hour. A late correction saved
+in the source form remains there. To put a correction on record, examine
+the change again and submit a fresh form.
 
 ## An error that got through
 
-Some errors get past every Check. When a person notices one, the question is
-what would have caught it, and where that belongs.
+Reconstruct the smallest case that went wrong. Put beside it a similar
+case the person wants to keep working. Follow both through the record,
+the Checks the agent received and the evidence it reported.
 
-1. Find what was meant. If a Behavior or an Assurance already says it, the
-   record was right and the Checks let the error through. If no record says
-   it, the record has a hole, and the person fills it.
-2. Add the Check that would have caught it, in the record whose meaning it
-   protects, with the wrong program that got through named under **Fails
-   when**. Then ask whether the same wrong program gets past its neighbours.
-3. Decide which lane the lesson belongs in. A lesson about this product goes
-   into this project's records. A lesson about how to build well in general
-   goes to the Pack that holds that practice, at the Pack's own pace, and
-   reaches the project when it adopts the new release. When the project needs
-   the rule before the Pack has it, write the project's own Check in a
-   Blueprint and name the Discipline there with `practice`. Never edit the
-   adopted copy.
+| Where the mistake survived | What to repair |
+| --- | --- |
+| The record leaves the two cases open. | Take the pair to the person. A Check cannot make the decision. |
+| The record settles them, but no Check would catch the mistake. | Derive a [Check](checks.md) in the section that settles it. If an existing Check meant to cover it admits both cases, strengthen that Check. |
+| A good Check never reached the change. | Compare the actual change with the base or paths supplied. Try `intent checks --list` on each path alone. Inspect Descriptions, `selects` patterns, deleted `covers` targets and the Pack's file patterns. Correct a missing input or fact. If the selection still disagrees with the rules, report the inputs and Check ID. |
+| The Check reached the change but nobody applied it. | Read the reason. Did the change reach the case after all? If so, find what would let someone apply it and try it on the correction. |
+| The Check rules out the mistake but the evidence cannot distinguish the cases. | Repair the observation. Reconsider any `applies` line that credits the old test with the whole claim. |
+| The report already shows the failure. | Bring the evidence to whoever can correct the code or settle a dispute about the requirement. Another Check would report the same thing. |
 
-Telling the two lanes apart is the person's call. A rule that was true only
-because of how this product stores reminders does not belong in a Pack about
-JavaScript.
+### A test that could not see an early return
+
+Suppose a reminder snoozed for ten minutes comes back after nine.
+The Check already says ten. The test advances the clock from minute
+eight to minute ten. The scheduler sends on the first tick at or after
+the due time and reports the tick time. Both the nine-minute program
+and the ten-minute program report ten. Counting more runs of this test
+will never tell them apart.
+
+Give the scheduler a tick just before ten minutes, then one at ten.
+The early program sends on the first tick. The permitted program waits.
+Keep the later observations for a missing or repeated return. Put the
+lesson in **Evidence** so the next test writer knows why an observation
+before the boundary matters. Leave the choice of ticks to the test.
+This observes the scheduler's send. When the promise is about arrival
+on the phone, say what remains to be seen there.
+
+Try the correction against both cases. Give a changed Check and its
+record to [another reader](judge.md#judging-a-checks-strength). Look
+for other Checks that rely on the same observation.
+
+### Where to keep the lesson
+
+The person decides how far it reaches. A rule peculiar to this product
+belongs in its records. A general practice goes to the Pack author and
+reaches the project when it adopts a new release. If the project needs
+the practice now, record the local decision in a Blueprint, name the
+Discipline with `practice` and derive the project's Check there. Leave
+the adopted copy intact.
 
 ## Keeping the records in shape
 
@@ -145,31 +171,23 @@ run `intent validate` to find the relations left pointing at nothing.
 
 ## Putting a change before the person
 
-The person judges what a record means. You bring them the change in a form
-they can judge.
+Lead with any expectation or Check the change weakens. Show the
+person what the new wording permits that the old wording ruled out.
 
-1. Run `intent validate` and fix every error.
-2. Run `intent review`. It compares the intent at a base commit with the
-   working tree, record by record and section by section: what was added,
-   removed or changed, which Checks changed, what each change affects, and
-   which references were left dangling.
-3. Tell the person, in plain words:
-   - each Behavior or Assurance that changed, as it was and as it is;
-   - each Check added, removed, strengthened or weakened;
-   - who other than you judged each new or changed Check, and which nobody
-     judged;
-   - what you could not decide, with the case that raised it.
-4. Ask questions they can answer. "Should a reminder on a deleted todo stay
-   silent after a restart?" can be answered. "Do you approve these changes?"
-   cannot, by someone who has not read them.
+1. Run `intent validate` and fix the errors.
+2. Run `intent review` against the base for the work. Compare the
+   records section by section. Inspect added, removed and changed
+   Checks, the Checks whose context changed and any dangling references.
+3. Show the old and new meaning of each changed Behavior or Assurance.
+   Name each Check added, removed, strengthened or weakened. Identify
+   who challenged the new and changed Checks and which still lack an
+   independent review.
+4. Give the person each unresolved choice in terms of the outcome.
+   “A reminder falls due while the app is closed. Its task has been
+   deleted. On restart, the app can send it or stay silent.” Make
+   clear which choice the proposed change would make.
 
-A change that weakens a Behavior, an Assurance or a Check is said first and
-said plainly. It is the one a person most needs to see and the one most easily
-lost in a long list.
-
-## What no check sees
-
-- Whether a reread happened before a stamp.
-- Whether an `applies` line names a test that decides the whole Check.
-- Whether a relation written to empty the gaps list is true.
-- Whether the person read the change they approved.
+A validation result cannot establish that a relation is true, that a
+named test decides the whole Check or that the person accepts a
+change in meaning. Show the source, observation or competing outcomes
+that let the person decide.

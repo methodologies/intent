@@ -3,8 +3,8 @@
 ---
 # No reminder shown as set is ever lost
 
-Once the app has shown a reminder as set, that reminder fires, however the app
-stops, restarts or updates in between.
+When the app confirms a reminder, stopping, restarting or updating the
+app must not lose it. The reminder still fires if it remains set.
 
 ## Holds under
 
@@ -14,28 +14,30 @@ stops, restarts or updates in between.
 
 ### Check kept-through-crash
 
-**Claim.** A reminder the app has shown as set fires after the app is killed
-in the instant after showing it.
+**Claim.** If the app is killed immediately after confirming a reminder,
+that reminder fires when the app restarts after its due time.
 
-**Holds when.** A fresh process, opened on the same store and started after
-the reminder's time, sends one notification for it. The reminder is expected
-because the first process was told that it was set.
+**Holds when.** The caller saw the reminder confirmed. After restart,
+the notifier receives at least one send for that same reminder. The
+confirmation is what commits the app to delivery.
 
-**Fails when.** The reminder is gone after the kill, because it was shown as
-set before it reached the store. Or it is in the store and never fires,
-because nothing looks for it at the next start.
+**Fails when.** The caller saw success but a pending write died with the
+process, or startup ignores the overdue reminder.
 
-**Evidence.** A test that sets a reminder, keeps nothing of that process but
-the store's file, opens the app again on the file, starts it after the
-reminder's time, and counts the notifications.
+**Evidence.** Set an identified reminder in a separate process. At
+confirmation stop it without running shutdown handlers or waiting for
+more writes. Open the same store after the due time in a different
+process and observe sends for the confirmed ID.
 
-**Limits.** Says nothing about a full disk, an update of the app or a restart
-of the phone.
+**Limits.** This interruption leaves duplicates, phone restarts, loss of
+power, updates and a later full disk unexamined.
 
 **Applied by.** test
 
 ## Limits
 
-- A reminder may fire late. It never fails to fire.
-- It does not hold if the person clears the app's data or removes the app.
-- It does not apply before the app has shown the reminder as set.
+- A late notification establishes survival. The Behaviors set the timing
+  and count.
+- This promise starts at confirmation and covers reminders that remain
+  set. Completing the todo cancels the reminder.
+- Clearing the app's data or removing the app ends the promise.

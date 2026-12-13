@@ -1,10 +1,19 @@
 // Git, read only: every command runs in the project root as `git -C <root> ...`.
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { sortPaths } from './text.mjs';
 
 /** Run git; `out` is its standard output as UTF-8 text. */
-export function git(root, args) {
-  const r = spawnSync('git', ['-C', root, ...args], { encoding: 'buffer', maxBuffer: 1 << 30 });
+export function git(root, args, index) {
+  // Git refuses literal pathspecs when the caller has also requested glob or case-insensitive matching.
+  const env = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+  if (index !== undefined) env.GIT_INDEX_FILE = index;
+  if (args[0] === '--literal-pathspecs') {
+    Object.assign(env, { GIT_GLOB_PATHSPECS: '0', GIT_NOGLOB_PATHSPECS: '0', GIT_ICASE_PATHSPECS: '0' });
+  }
+  const r = spawnSync('git', ['-C', root, ...args], { env, encoding: 'buffer', maxBuffer: 1 << 30 });
   if (r.error) return { code: -1, out: '', bytes: Buffer.alloc(0) };
   return { code: r.status, out: r.stdout.toString('utf8'), bytes: r.stdout };
 }
@@ -20,14 +29,19 @@ export function listedFiles(root) {
   return r.code === 0 ? new Set(nulList(r.out)) : null;
 }
 
-export const untracked = (root) => nulList(git(root, ['ls-files', '-z', '--others', '--exclude-standard']).out);
+export function untracked(root, index) {
+  const r = git(root, ['ls-files', '-z', '--others', '--exclude-standard'], index);
+  return r.code === 0 ? nulList(r.out) : null;
+}
+
+export const changeReadError = (what) => ({ code: 'CHANGE_READ', message: `git could not read ${what}` });
 export const revParse = (root, rev) => { const r = git(root, ['rev-parse', '--verify', '--quiet', rev]); return r.code === 0 ? r.out.trim() : null; };
 export const short7 = (commit) => commit.slice(0, 7);
 const derived = (p) => p.startsWith('intent/.index/') || p.startsWith('intent/.reports/');
 
 /** `git diff --name-status` entries: [{status, paths}] with both sides of a rename or copy. */
-export function nameStatus(root, args) {
-  const r = git(root, ['diff', '-z', '--name-status', ...args]);
+export function nameStatus(root, args, index) {
+  const r = git(root, ['diff', '-z', '--name-status', ...args], index);
   if (r.code !== 0) return null;
   const f = nulList(r.out), out = [];
   for (let i = 0; i < f.length;) {
@@ -82,12 +96,46 @@ export function readChange(root, { base } = {}) {
       how = `since ${branch} left ${def.shown} at ${short7(baseCommit)}, uncommitted work included`;
     }
   }
-  const diff = nameStatus(root, ['-M', '--relative', baseCommit]) ?? [];
-  const others = untracked(root);
+  // Even with optional locks disabled, some Git builds refresh the index on a timestamp-only edit.
+  // Let Git compare against its cached state without modifying the caller's index or disabling refresh.
+  const location = git(root, ['rev-parse', '--git-path', 'index']);
+  if (location.code !== 0) return { refusal: changeReadError('the index location') };
+  let temp;
+  try {
+    // Git computes ../.git/index from the directory reached by -C, including through a symlink.
+    const source = path.resolve(fs.realpathSync(root), location.out.replace(/\n$/, ''));
+    temp = fs.mkdtempSync(path.resolve(os.tmpdir(), 'intent-comparison-'));
+    // TMPDIR can point into the project through a symlink. Have --exclude-standard
+    // skip only this private directory's contents, including the ignore file itself.
+    fs.writeFileSync(path.join(temp, '.gitignore'), '*\n', { flag: 'wx' });
+    const index = path.join(temp, 'index');
+    const stat = fs.statSync(source, { throwIfNoEntry: false });
+    if (stat) {
+      fs.copyFileSync(source, index);
+      // Git rechecks same-size entries timestamped at or after the index (the racy Git rule).
+      // Round down, since a copy made even slightly later can hide an edit in that interval.
+      const when = Math.floor(stat.mtimeMs / 1000);
+      fs.utimesSync(index, when, when);
+    }
+    return compare(root, baseCommit, how, index);
+  } catch (error) {
+    if (!error.code) throw error;
+    return { refusal: changeReadError('the index for the comparison') };
+  } finally {
+    if (temp) fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+function compare(root, baseCommit, how, index) {
+  const diff = nameStatus(root, ['-M', '--relative', baseCommit], index);
+  if (diff === null) return { refusal: changeReadError('the changed paths') };
+  const others = untracked(root, index);
+  if (others === null) return { refusal: changeReadError('the untracked paths') };
   const paths = sortPaths(new Set([...diff.flatMap((e) => e.paths), ...others].filter((p) => !derived(p))));
   const revision = revParse(root, 'HEAD');
-  const dirty = git(root, ['diff', '-z', '--name-only', '--relative', 'HEAD']);
-  const uncommitted = [...(dirty.code === 0 ? nulList(dirty.out) : []), ...others].some((p) => !derived(p));
+  const dirty = git(root, ['diff', '-z', '--name-only', '--relative', 'HEAD'], index);
+  if (!revision || dirty.code !== 0) return { refusal: changeReadError('the revision and uncommitted work') };
+  const uncommitted = [...nulList(dirty.out), ...others].some((p) => !derived(p));
   return { base: baseCommit, how, paths, revision, uncommitted, untracked: sortPaths(new Set(others.filter((p) => !derived(p)))) };
 }
 

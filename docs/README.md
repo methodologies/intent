@@ -1,71 +1,67 @@
 # Intent documentation
 
-Intent keeps a software project's intent, and the Checks derived from it, as a
-toolset for agents: the agents that write the intent and its Checks, and the
-agents that use them while writing code. The intent is written in five layers
-of records: a Behavior says what the software does for the people who use it,
-an Assurance how well and how safely it must do it, a Blueprint a structural
-decision, a
-Description how a unit of code works, and a Discipline how to build well. A
-Check sits inside the record whose meaning it protects and says how it is
-applied: by a test, by judgment, or not yet. Intent never runs a Check and
-keeps no verdict; the agent writing code applies the Checks and reports. People
-are served through their agents, and read the intent themselves in the portal.
-
-These pages explain and guide. They bind nothing: where a page and a contract
-differ, the contract holds. The [model](../spec/SPEC.md) says what Intent is
-and does, and the contracts beside it spell it out, each for one subject:
-[project](../spec/project.md), [records](../spec/records.md),
-[checks](../spec/checks.md), [relations](../spec/relations.md),
-[reports](../spec/reports.md), [currency](../spec/currency.md),
-[packs](../spec/packs.md), [presentation](../spec/presentation.md) and
-[portal](../spec/portal.md).
-Two pages beside the model are what agents are handed:
-[OPERATING.md](../spec/OPERATING.md) for an agent working on intent, which
-`intent guide` prints, and [USING.md](../spec/USING.md) for an agent that
-uses the intent to do its own work, which `intent guide using` prints. The
-[base](../base/README.md) holds what agents lean on to write each kind of
-record well.
-
-Every page uses one example, the reminders app in
-[examples/reminders](../examples/reminders/README.md): a person sets reminders
-on their todos, and a scheduler fires each reminder as a notification. Its
-code is under `src/`, its tests under `tests/` and its intent under `intent/`,
-and the records these pages show are its files.
+You can begin with an outcome people want or with software that
+already runs. Work with an agent to describe what matters, relate
+it to the code and derive Checks. The records stay with the project
+so you can read the result and other agents can continue the work.
 
 ## How-to guides
 
-| Page | Read it when |
-| --- | --- |
-| [Install Intent](how-to/install.md) | you need the `intent` command, or want to connect an MCP host |
-| [Write code with Intent](how-to/write-code-with-intent.md) | you are an agent writing code in a project that has `intent/` |
-| [Work on intent](how-to/work-on-intent.md) | you are an agent writing or keeping a project's records and Checks |
-| [Read the intent in the portal](how-to/read-the-intent-in-the-portal.md) | you are a person who wants to read a project's intent, judge a change to it, or publish it |
+- [Install Intent](how-to/install.md) and connect an MCP host.
+- [Work on intent](how-to/work-on-intent.md) to capture an outcome,
+  explain existing code, write Checks and review changes to the records.
+- [Write code with Intent](how-to/write-code-with-intent.md) to find
+  the relevant intent, apply Checks and report the evidence.
+- [Read the project in the Portal](how-to/read-the-intent-in-the-portal.md)
+  to explore the records, inspect a change or publish a static copy.
+
+## Explore a project
+
+After installation, try these commands in
+[Reminders](../examples/reminders/README.md).
+
+```sh
+intent checks --list src/reminders/sync.js
+intent read blueprint:only-scheduler-fires-reminders:no-second-sender
+```
+
+The file doesn't exist yet. A [folder rule](../examples/reminders/intent/description/src/README.md)
+selects a Check that reserves sending for the scheduler. A new sync job
+could send exactly one alert at the right time and still break that
+agreement. Read the Check to see what a reviewer should trace.
+
+[Paint Studio](../examples/paint-studio/README.md) takes you from an
+artist's gesture through the document model to the saved drawing.
+Compare the pixels a test examines with the parts of the drawing
+a change must preserve.
 
 ## Explanation
 
-| Page | Read it when |
-| --- | --- |
-| [How Intent works](explanation/how-intent-works.md) | you want to know what Intent is for and why it is shaped this way: the two kinds of work, no verdicts, no statuses, the index |
-| [What a project keeps](explanation/what-a-project-keeps.md) | you want each of the five layers explained, with a record of each, and how the records connect |
-| [Checks, and records that can be broken](explanation/checks.md) | you want to know what makes a record worth keeping, what a Check holds, where Checks come from and how one is decided |
+- [How Intent works](explanation/how-intent-works.md) follows a single
+  change through the work of writing intent and using it.
+- [What a project keeps](explanation/what-a-project-keeps.md) shows
+  records from the five layers and the links between them.
+- [Checks](explanation/checks.md) explains how a claim can come from
+  one record and its evidence from several.
+
+## Instructions for agents
+
+`intent guide` prints [Working on intent](../spec/OPERATING.md).
+`intent guide using` prints [Using intent](../spec/USING.md).
+[Base](../base/README.md) teaches the judgment both kinds of work
+depend on. Start with [Writing a record](../base/writing.md).
 
 ## Reference
 
-| Page | Read it when |
-| --- | --- |
-| [Commands](reference/commands.md) | you need a command's arguments, options, exit codes or what it writes |
-| [MCP server](reference/mcp.md) | you connect Intent to an MCP host or write a client |
-| [The portal](reference/portal.md) | you need what each page of the portal holds, its words and marks, its addresses, or how it is served and exported |
-| [Files](reference/files.md) | you need the shape of a file in `intent/` |
+- [Commands](reference/commands.md) lists arguments, outputs, exit
+  codes and writes. [MCP](reference/mcp.md) maps tools to commands.
+- [Files](reference/files.md) describes records, links, reports,
+  settings and Packs. [Portal](reference/portal.md) describes page
+  content, addresses and exports.
 
-## Where to start
-
-- An agent writing code: [Write code with Intent](how-to/write-code-with-intent.md).
-  It is the only page you need.
-- An agent setting up or keeping intent: [Work on intent](how-to/work-on-intent.md),
-  then the [base](../base/README.md) page of each layer you write.
-- A developer adding Intent to a project: [Install Intent](how-to/install.md),
-  then [Work on intent](how-to/work-on-intent.md).
-- A person reading a project's intent, or judging a change an agent made to
-  it: [Read the intent in the portal](how-to/read-the-intent-in-the-portal.md).
+The [model](../spec/SPEC.md) defines Intent. The contracts alongside
+it settle the exact rules for [projects](../spec/project.md),
+[records](../spec/records.md), [Checks](../spec/checks.md),
+[relations](../spec/relations.md), [reports](../spec/reports.md),
+[currency](../spec/currency.md), [Packs](../spec/packs.md),
+[presentation](../spec/presentation.md) and the [Portal](../spec/portal.md).

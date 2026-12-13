@@ -20,7 +20,7 @@ test('the handshake: initialize answers the revision asked for, or 2025-11-25, w
     const answer = await rpc.request('initialize', { protocolVersion: asked, ...client });
     assert.deepEqual(answer, { jsonrpc: '2.0', id: answer.id, result: { protocolVersion: given, capabilities: { tools: {} }, serverInfo: { name: 'intent', version: VERSION }, instructions } }, asked);
   }
-  assert.equal(instructions, "Intent holds this project's intent and the Checks derived from it.\nWhile writing code:\n  before   intent fetch <words from your task> <paths you expect to touch>\n  after    intent checks          apply each Check, then fill the form it names\n           intent report <form>\n  how      intent guide using\nEverything else: intent --help\n");
+  assert.equal(instructions, "Intent helps you understand and shape the software you build with coding agents.\nWhile writing code:\n  before   intent fetch <task words> <paths you expect to change>\n  inspect  intent checks --list    see which Checks apply without writing a form\n  after    intent checks           apply each Check and fill in the new form\n           intent report <form>\n  how      intent guide using\nAll commands: intent --help\n");
   rpc.notify('notifications/initialized');
   const ping = await rpc.request('ping');
   assert.deepEqual(ping, { jsonrpc: '2.0', id: ping.id, result: {} });

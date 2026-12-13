@@ -154,9 +154,14 @@ export function linkRecords(recordFiles, tree, D) {
     for (const r of rec.relations) {
       const at = (code, detail) => D.push(diag(rec.file, r.line, code, detail));
       if (r.verb === 'applies' && rec.folder) { at('APPLIES_FOLDER'); continue; }
+      if (r.verb === 'selects' && !rec.folder) { at('SELECTS_FOLDER'); continue; }
       if (r.verb === 'bounds the whole product') { live.push(r); continue; }
       if (r.verb === 'covers') { if (tree.check && !tree.isFile(r.target)) { at('COVERS_MISSING', r.target); continue; } live.push(r); continue; }
-      if (r.verb === 'applies') { if (!checks.has(r.target)) { at('APPLIES_CHECK_MISSING', r.target); continue; } live.push(r); continue; }
+      if (r.verb === 'applies' || r.verb === 'selects') {
+        if (!checks.has(r.target)) { at(r.verb === 'applies' ? 'APPLIES_CHECK_MISSING' : 'SELECTS_CHECK_MISSING', r.target); continue; }
+        live.push(r);
+        continue;
+      }
       const t = records.get(r.target);
       if (!t) { at('RELATION_TARGET_MISSING', r.target); continue; }
       if (t.layer !== VERB_TARGET[r.verb]) { at('RELATION_TARGET_LAYER', `${r.target} is not a ${VERB_TARGET[r.verb]}`); continue; }
@@ -164,23 +169,25 @@ export function linkRecords(recordFiles, tree, D) {
     }
     const seen = new Set();
     for (const r of live) {
-      const k = `${r.verb}\u0000${r.target}\u0000${r.test ?? ''}`;
+      const k = `${r.verb}\u0000${r.target}\u0000${r.test ?? r.glob ?? ''}`;
       if (seen.has(k)) D.push(diag(rec.file, r.line, 'RELATION_REPEATED'));
       seen.add(k);
     }
     rec.live = live;
     for (const r of live) {
-      if (r.verb === 'applies') {
+      if (r.verb === 'selects') {
+        edges.push({ from: rec.id, to: checks.get(r.target).record, verb: 'selects', check: r.target, glob: r.glob, line: r.line, writer: rec.id });
+      } else if (r.verb === 'applies') {
         const c = checks.get(r.target);
-        let inForce = false;
+        let nameFound = false;
         if (rec.place !== undefined && !rec.folder && tree.isFile(rec.place)) {
           const txt = tree.includes ? null : placeText(rec.place);
-          if (tree.includes ? tree.includes(rec.place, r.test) : typeof txt === 'string' && txt.includes(r.test)) inForce = true;
-          else if (tree.check) D.push(diag(rec.file, r.line, 'APPLIES_TEST_MISSING', `"${r.test}" is not in ${rec.place}`));
+          nameFound = tree.includes ? tree.includes(rec.place, r.test) : typeof txt === 'string' && txt.includes(r.test);
+          if (!nameFound && tree.check) D.push(diag(rec.file, r.line, 'APPLIES_TEST_MISSING', `"${r.test}" is not in ${rec.place}`));
         }
         if (c.appliedBy !== 'test') D.push(diag(rec.file, r.line, 'APPLIES_KIND', r.target));
-        r.inForce = inForce;
-        if (inForce) applies.push({ check: r.target, path: rec.place, test: r.test, by: rec.id });
+        r.inForce = nameFound && c.appliedBy === 'test';
+        if (r.inForce) applies.push({ check: r.target, path: rec.place, test: r.test, by: rec.id });
         edges.push({ from: rec.id, to: c.record, verb: 'applies', check: r.target, line: r.line, writer: rec.id });
       } else if (r.verb === 'bounds') edges.push({ from: r.target, to: rec.id, verb: 'bounded by', line: r.line, writer: rec.id });
       else if (r.verb !== 'covers' && r.verb !== 'bounds the whole product') edges.push({ from: rec.id, to: r.target, verb: r.verb, line: r.line, writer: rec.id });
@@ -275,7 +282,7 @@ export function sources(rec) {
   for (const r of rec.relations) if (r.verb === 'covers') add(r.target, 'code');
   for (const r of rec.relations) {
     if (r.verb === 'covers' || r.verb === 'bounds the whole product') continue;
-    add(r.target, r.verb === 'applies' ? 'check' : 'record');
+    add(r.target, r.verb === 'applies' || r.verb === 'selects' ? 'check' : 'record');
   }
   return out;
 }

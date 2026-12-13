@@ -3,68 +3,77 @@
 ---
 # Brush, eraser and shapes paint where the pointer goes
 
-A pointer gesture paints on the selected layer with the selected tool, color, size and opacity, and the artist sees the result at once.
+The artist draws on the selected layer with a mouse, trackpad or touch
+pointer. The selected color, size and opacity stay visible.
 
 ## Outcome
 
-An artist using a mouse, a trackpad or a touch pointer drags on the canvas. Brush and eraser make continuous strokes. Line, rectangle and ellipse show a preview while the pointer moves and commit one shape on release; rectangles and ellipses are outlines. Fill and the eyedropper act on a single click. The composed drawing shows the result at once, and the edit can be undone.
+Brush and Eraser make continuous strokes. Line, Rectangle and Ellipse
+preview a shape during the drag and commit it on release. Rectangles
+and ellipses have outlines with the interior left alone. Fill and the
+eyedropper act on a single click.
 
-Drawing coordinates are document pixels of the one 960 by 640 document, whatever the zoom: a mark lands under the pointer when the canvas is zoomed in, zoomed out or fitted to the window. The selected color, size and opacity stay visible while drawing.
+The artist sees the result at once and can undo each edit. Marks
+land under the pointer in the 960 by 640 document, whether the canvas
+is zoomed in, zoomed out or fitted to the window.
 
 ### Check tools-paint
 
-**Claim.** Brush, eraser, line, rectangle, ellipse and fill each change the
-pixels where they are used: brush, shapes and fill in the selected color, the
-eraser back to what lies beneath.
+**Claim.** Brush, Line, Rectangle, Ellipse and Fill paint the selected
+color where used. Eraser reveals what lies underneath.
 
-**Fails when.** A tool leaves the pixels where it was used unchanged, or
-paints a color other than the selected one.
+**Fails when.** A tool leaves a target pixel unchanged, paints the wrong
+color or fails to expose what was beneath it.
 
-**Evidence.** A browser test that drags each tool across the canvas and reads
-one pixel of each mark from the canvas: the ink color on the brush stroke,
-paper again where the eraser crossed it, the ink color on the line, on the
-rectangle's left edge and on the ellipse's top, and the fill color at the
-fill's seed.
+**Evidence.** Use opaque red ink. Sample the middle of a brush stroke,
+erase across it and look for paper at the crossing. Sample a line,
+the left edge of a rectangle and the top of an ellipse. Change to
+blue, fill the rectangle and inspect the clicked pixel.
 
-**Limits.** Reads one pixel for each tool, so it says nothing of a mark's
-width or of the rest of its shape.
+**Limits.** A sample on each mark leaves its width and the rest of its
+shape unexamined.
 
 **Applied by.** test
 
 ### Check shapes-are-outlines
 
-**Claim.** Rectangle and ellipse draw only their outline: the pixels inside
-the shape stay as they were.
+**Claim.** Rectangle and Ellipse leave the pixels inside the outline
+unchanged.
 
-**Fails when.** A rectangle or an ellipse paints its inside, in any color.
+**Fails when.** Either tool paints the interior.
 
-**Evidence.** A test that draws a rectangle and an ellipse and reads a pixel
-inside each, which must still be what it was before.
+**Evidence.** Choose ink that contrasts with the canvas. Draw a rectangle
+and an ellipse. Check a pixel on each edge for the new ink and compare
+an interior pixel with its color before drawing.
 
 **Applied by.** test
 
 ### Check marks-under-pointer
 
-**Claim.** At any zoom, a mark lands in the document where the pointer was on
-the canvas.
+**Claim.** A mark lands at the document position under the pointer
+at any zoom.
 
-**Fails when.** After zooming out, a stroke appears offset from the pointer,
-or scaled.
+**Fails when.** Zoom offsets a stroke or changes its position in the
+document.
 
-**Evidence.** A browser test that zooms out once, drags the brush between two
-document points, and reads the pixel midway between them.
+**Evidence.** Zoom out once. Draw a green stroke from (600, 450) to
+(650, 450) in document coordinates. Read the pixel at (625, 450)
+on the canvas.
 
-**Limits.** One zoom level and one stroke.
+**Limits.** This observes one point on one stroke at one zoom level.
 
 **Applied by.** test
 
 ## Edge cases
 
-- Drawing at 50 percent zoom places the mark under the pointer, at its document position.
-- Brush size runs from 1 to 100 document pixels and mark opacity from 1 to 100 percent; the brackets change the size by one.
+- At 50 percent zoom a mark still lands under the pointer.
+- Brush size ranges from 1 to 100 document pixels. The bracket keys
+  change it by one. Mark opacity ranges from 1 to 100 percent.
 
 ## Not part of the studio
 
-Selection transforms, text, pressure-sensitive brushes, raster image import, animation, collaboration and an infinite canvas.
+The studio excludes selection transforms, text, pressure-sensitive
+brushes, raster image import, animation, collaboration and an infinite
+canvas.
 
 ## Relations

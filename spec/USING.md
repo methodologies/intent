@@ -1,237 +1,296 @@
 # Using intent
 
-This page is for an agent that uses what a project's intent holds and writes
-nothing to it. Most often you are changing the code, and you lean on the
-intent to know what your change must keep. An agent that writes or keeps the
-records reads [OPERATING.md](OPERATING.md) instead, which `intent guide`
-prints. This page is `intent guide using`.
+Use the project's intent to understand the software you are changing.
+Find the outcomes and agreements at risk. After the edit, apply the
+Checks for the actual change and record what you observed. Intent
+selects the Checks and verifies the form of your report. You run the
+tests and obtain the judgments.
 
-It binds nothing. The exact forms and rules are in the contracts, named where
-they matter and listed at the end.
+`intent guide using` prints this page. If your task also includes
+capturing what you built, finish assessing the change against the
+existing records first. Then use [`intent guide`](OPERATING.md) to
+write or update the account while the reasoning is fresh.
 
-## What the project keeps, and where you meet it
-
-The project's `intent/` folder holds what its code is meant to keep, as plain
-Markdown records in five layers: what the software does for someone, how well
-and how safely it must do it, the design that was agreed, how the code works
-now, and how work is done here. Inside the records are Checks: claims about
-the software, each saying what would show it false.
-
-None of that is in your task or in the code. Intent finds the part that bears
-on your change. It runs no test and decides nothing: you apply the Checks, and
-you report what you found. You meet it three times.
+## Commands for a change
 
 | When | Run | You get |
 | --- | --- | --- |
-| before you change the code | `intent fetch <words of your task> <files you expect to touch>` | what your change must keep, with the reason each record is there |
-| after you change it | `intent checks` | the Checks that bear on what you changed, and a report form |
-| when the form is filled | `intent report <form>` | the form checked, and kept |
+| Before editing | `intent fetch <task words> <paths>` | The records in reach and why each arrived. |
+| To inspect the work without starting a form | `intent checks --list` | Changed paths, selected Checks, reasons and methods. Give paths to try a possible change. |
+| Ready to apply the Checks | `intent checks` | The same selection and, for a change with paths, a fresh form. |
+| With the form filled | `intent report <form>` | A final account or a specific reason it could not be kept. |
 
-When you only need to know what the software is meant to do, the first of
-the three is all you use.
+For a question about the product, Fetch may be all you need. Through
+an MCP host the tools take the same names. For the listing set `list`
+to `true` on `checks`. Use `judge` separately.
 
-Through an MCP host each command is a tool of the same name and gives the
-same answer.
+## Find the intent behind the code
 
-## Before you change the code: what your change must keep
-
-Ask for what bears on your task, with the words of the task, the paths you
-expect to touch, or both:
+Run Fetch at the root of the project. Give it paths you expect to
+touch, words from the task or both.
 
 ```text
 intent fetch snooze src/reminders/snooze.js
 ```
 
 Name the files, where you know them. A file may be one that does not exist
-yet. A folder brings only the Descriptions placed at it or above it, and the
-answer lists the ones below it as not included.
+yet. For a folder, Fetch starts with the Descriptions placed there
+or above it. It also matches folder rules against the code files
+below it. Name an individual file when you need its own Description.
 
-The answer first names every record that bears on your task, in five groups,
-with the reason each is there. Then it gives each record whole, most direct
-first. Read each group for what it is.
+The records live in `intent/` as Markdown. The opening lists the
+selected records by layer, gives a reason for each and shows their
+selected Checks. Start with the case you need to preserve and read
+across the layers.
 
-| The group | Holds | What it is to you |
-| --- | --- | --- |
-| The code | Descriptions | How the code works now, as last read. They save you reading time. Where one is marked as possibly out of date, trust the code. |
-| What it must still do | Behaviors | What the software must still do for someone after your change. |
-| How well and how safely | Assurances | The qualities your task never mentions and your tests never touch. |
-| The design to keep | Blueprints | The structure you may not route around, and what it cost to agree. |
-| How to build here | Disciplines | How work of this kind is done in this project. |
-| Under each record | its Checks | What your change will be held against when you are done. |
+| Layer | What to take into the change |
+| --- | --- |
+| Descriptions | The paths to trace, the order of effects and the callers that depend on them. Verify these against the code. |
+| Behaviors | What people or other systems expect to observe and what must stay unchanged. |
+| Assurances | The conditions, limits and exceptions for each quality the software must preserve. |
+| Blueprints | Which designs the project has agreed to keep and which shortcuts would violate the agreement. |
+| Disciplines | The adopted practices, their scope and the exceptions they allow. |
 
 A Check marked `(named or matched)` in the list is one that your words or an
-ID you gave point at, or that a test file you gave is tied to.
+ID you gave point at, or that a test file you gave is linked to.
+The complete text of a record can include other Checks for context.
+Use the listing for the actual change to see which ones need results.
 
-Then read the end of the answer, which says what it could not give you.
-`May be out of date:` names the records whose code or sources changed since
-they were last read. Under `Not covered:`, "nothing explains
-src/reminders/badge.js" means there is no intent for that file. Under
-`Not searched:`, "meaning beyond the words given" means a record worded
-differently from your task may exist and was not found. If the answer says it
-was cut short, every record is still named in the list at its head, and an
-Assurance that applies to the whole product is always given whole. Run the
-command it prints for the records that did not fit.
+Read the end of the answer before you edit.
 
-If your task cannot be done without breaking a record, do not build past it.
-Say so, to whoever gave you the task. Either the task is wrong, or the record
-is no longer what the person wants, and only the person can say which.
+- `May be out of date:` identifies records to compare with their
+  changed sources.
+- `Not covered:` can name a file with no explanation. Check folder
+  rules, whole-product Assurances and Packs that can still reach it.
+- `Not searched:` identifies limits on the search. Fetch matches words
+  in titles, summaries and Check Claims. Try `intent search WORDS` for
+  details in section prose. Try other terms a maintainer would use.
+- If Fetch reaches its size limit, follow the command it prints for
+  the remaining records. It names every match in the opening list
+  and includes whole-product Assurances in full.
 
-## While you change it
+If a requirement conflicts with the task, show the person what each
+alternative would do. Leave the disputed part open until they decide.
 
-- Look things up as you go: `intent fetch <path>` for a file you have just
-  opened, `intent read <id>` for one record or one Check whole, `intent
-  search <words>` when you have neither a path nor an ID.
-- Keep the Blueprints. A change that produces the right result by a path the
-  Blueprint closed has broken something no test of the result will show.
-- Never name a record or a Check in the code: not in a test name, a comment
-  or a file name. Intent refers to the code, and the code never refers to
-  Intent, so that the intent can be read, searched and moved without touching
-  the code. `intent validate` reports code that names an ID.
-- When the code does not do what its Description says, note it. It goes in
-  your report.
+### Follow the case through the records
 
-## After you change it: apply the Checks
+Suppose a new sync job imports reminders. It may have no Description
+yet. Try `intent checks --list src/reminders/sync.js` from the root
+of Reminders. The `selects` line in the folder brings the sender
+Check. The Pack brings the rule about lost store errors. A folder
+rule can add one Check without every other Check in its record.
+
+Open `intent read blueprint:only-scheduler-fires-reminders:no-second-sender`.
+Read **Decision**, then the connections. A screen or sync job can
+queue work. Only the scheduler can send for a due entry. Getting one
+alert at the right time could still break that agreement. The
+Behavior supplies the delivery outcome, the Assurance says when the
+promise begins, and the Descriptions tell you where to look for
+sends and writes. If the sync job changes who gets alerted, read the
+relevant Behavior too. A missing route is worth handing on.
+
+## Keep track of what you learn
+
+- Look up each new path with `intent fetch PATH`. Open a particular
+  record or Check with `intent read ID`. Follow the code far enough
+  to see what callers can observe, including what survives an error.
+- Preserve the agreed structure. A correct alert can still come from
+  a sender the Blueprint rules out.
+- Keep record and Check IDs out of code, comments, tests and filenames.
+  Intent links to code through Descriptions.
+- Note any mismatch between the code and a Description, including one
+  your change introduces. Keep the path, the reason for the change
+  and what another caller needs to know for the handoff.
+
+## Select Checks for the actual change
 
 ```text
 intent checks
 ```
 
-Intent reads your change from git: everything since your branch left the
-default branch, uncommitted work included, or on the default branch itself
-the uncommitted work. It lists every Check that bears on the change, with how
-each is applied. The list follows the change and not your plan: a change
-often reaches further than was meant. It names the Description of each file
-you edited, which your change may have put out of date. And it writes a
-report form for you to fill, and names it.
+Intent reads what changed since your branch left the default branch,
+including uncommitted work. On the default branch it reads uncommitted
+work. Check the base and the list of changed files against the work
+you meant to submit. Include new files and both names of a move. If
+you supplied paths, they replace Git discovery and `--base` has no
+effect. A folder expands to its current code files. Name a deleted
+file explicitly when needed. If a directory now occupies the old
+file's path, use Git discovery to retain the deletion.
 
-**A Check applied by a test.** Run the test it names, with the project's own
-test runner, and record what it showed. Where the Check matters, see the test
-fail once: put the mistake the Check names into the code, run the test, and
-watch it fail. A test you have never seen fail has told you little: it may
-never reach the situation, or hold for any program. When no test is named,
-find one that decides the whole claim, or write it, taking every expected
-result from the record and never from what your code returns. If you cannot,
-the Check was not applied.
+Read the reason and the protected section under each Check. A
+`covers` link to a deleted file can disappear from the walk. Look for
+`COVERS_MISSING` and any possible Checks outside the selection. Inspect
+what went missing and hand on the broken connection. Do not add result
+blocks of your own. A link to a test can also bring the other Checks
+in the same record. It names a test for its own target alone.
 
-**A Check applied by judgment.** Give it to a judge other than you: a second
-model, or a person. `intent checks --judge <check id>` prints what the judge
-needs: how to judge, the Check, the record it protects, the paths it bears
-on, and the command that shows the change. Give the judge exactly that, with
-the change itself, and not your summary of what you did. A file git does not
-track yet is in no diff, so hand it over as well. You do not judge your own
-change: you would see what you meant it to do. When no other judge is to be
-had, judge it, and say in the report that the author judged alone.
+Each run of plain `intent checks` for a change with paths makes a
+fresh form, even with zero Checks. It names pending forms for the
+same start and leaves their answers alone. Matching starts do not
+establish that the files or Checks are unchanged. For another look
+use `--list`. To resume, open the intended pending form by name.
 
-**A Check with nothing to apply it yet.** Record it as not applied. It still
-told you what to keep.
+## Apply each Check
 
-Every Check ends in one of four results.
+**Test.** Use the project's runner and note
+what the test observed. Read the assertions, especially when the
+test's Description may be out of date. Try a plausible mistake in a
+disposable copy when you need to know whether the test could see it.
+For a ten-minute snooze, jumping straight from minute eight to minute
+ten can make a nine-minute timer appear right. A tick just before
+minute ten tells the two apart.
+
+An inactive test link leaves the declared method in force. For a Check
+that states `test` with none named, find or write one that decides the
+whole claim. Take expected results from the record. Report a missing
+test as `not applied`. If you found only partial evidence, say exactly
+what you attempted and what it leaves open.
+
+If you add a test, include its file when you ask for Checks again.
+An explicit list of paths stays fixed in the form. Before reporting
+further edits, start a fresh form for the complete change and reassess
+the results against that version.
+
+**Judgment.** Use the printed `intent checks --judge
+<check id>` command with the same paths or base. Give another reader
+the material it prints and the real change. The first set of paths
+explains selection. Examine **The whole change** too. Run the diff
+commands from the answer, read untracked files directly and trace
+callers outside the diff when needed. If you supplied paths, provide
+the actual before and after for them yourself. A summary of what you
+intended cannot decide what the code does. If no other judge is
+available, disclose any self-judgment as the form directs.
+
+**None yet.** A Check marked `none yet` still tells you what to
+protect. Record it as `not applied` with `nothing` under **Applied by**.
+
+### Choose the result the evidence supports
 
 | Result | Means |
 | --- | --- |
-| held | It was applied, and what the Check requires was observed. |
-| failed | It was applied, and one of the failures it names was observed. |
-| did not decide | It was applied, and the evidence was not enough to say. |
-| not applied | It was not applied, for the reason you give. |
+| `held` | You established the claim for the case you examined. |
+| `failed` | You observed a failure the Check names. |
+| `did not decide` | You tried the Check and lack evidence needed to decide. |
+| `not applied` | You skipped the Check or could not start it. Give the reason. |
 
-Missing evidence is never "held". A test that could not run did not pass. A
-judge who could not tell did not approve.
+If a test could not start, report `not applied` and `nothing`. If it
+ran but missed the timestamp needed to decide timeliness, report
+`did not decide`. If it already captured a forbidden repeat, report
+`failed` even without the timestamp. Say what you saw and what is
+still unknown.
 
-## When a Check fails
+A shared file can select many Checks. Examine each in turn. If the
+change never reached a case, identify that case and give the reason
+for skipping it. A single answer copied across all the remaining
+Checks would leave the next reader guessing which ones you considered.
 
-There are three possibilities, and only the first is yours to settle.
+### Respond to a failure
 
-| What it is | What you do |
-| --- | --- |
-| Your code is wrong. | Fix the code, and apply the Check again. |
-| The Check asks more than its record, or less. | Leave it as it is. Report it. |
-| The record is no longer what the person wants. | Leave it as it is. Report it. |
+If your implementation is wrong, fix it and reassess the complete
+change. If the Check asks more or less than its record, apply it as
+written and report the discrepancy separately. If the expectation
+itself is in doubt, show the person the case that exposed it.
 
-Never edit a Check, or the record around it, so that your change passes. A
-change that passes a Check you altered has passed nothing, and a record
-brought into line with the code says from then on only what the code already
-says.
+Keep the records and Checks intact during assessment. Changing an
+expectation to fit the implementation would hide a finding the project
+needs to see.
 
-## The report
+## Record the evidence
 
-Fill the form `intent checks` wrote. It opens with its own rules. For each
-Check:
+Fill the named form and preserve its header. Give one result for
+each Check it lists. The Check's Evidence describes a way to find
+out. The report's Evidence says what happened this time.
 
-- **Result.** One of the four above.
-- **Applied by.** The test's file and its name in double quotes, or
-  `judgment`, or `nothing`.
-- **Evidence.** What showed the result, in enough detail that a reader could
-  repeat it: what you ran, what it printed, what the judge said. Say what you
-  did not do as plainly as what you did. "Ran the model tests. The browser
-  tests could not start here" is worth more than "tests pass".
-- **Judged by.** For a Check applied by judgment: who decided, or
-  `the author; no other judge`. For every other Check: `-`.
+- **Result.** Use one of the four values above.
+- **Applied by.** Give the test as `<test file> "<test name>"`. For a
+  judgment, write `judgment`. For `not applied`, write `nothing`.
+- **Evidence.** Name the case and the command or reasoning. State the
+  observation that decided it, the missing observation or the reason
+  you skipped the Check. Give enough detail to repeat the work. “The
+  store refused the write. On reopening, A remained and B was absent”
+  tells the reader which failure the test exercised and what survived.
+- **Judged by.** For judgment, name the person or agent who decided.
+  If you judged alone, write `the author; no other judge`. Use `-`
+  for a test or an unapplied Check.
 
-Then fill the two lists under **Handing on**. They are how what you learned
-reaches the agents who work on the intent. Nobody else knows these things
-unless you write them here, and what is not handed on is lost when your
-session ends.
+Fill both lists under **Handing on**. Use one item per line, or
+`- none` for an empty list.
 
 - **Tests that apply Checks.** Each test you found or wrote that, alone,
   decides a whole Check, as `<check id>, <test file> "<test name>"`. A test
-  that decides part of a Check does not belong on this list. Put it on the
-  next one, with what it leaves out.
-- **Intent that looked missing, wrong or unclear.** A Behavior you had to
-  guess at. A Description that no longer matches the code, your own change
-  included, or code no record explains. A Check you could not apply, or one
-  that would have passed a mistake you nearly made. One item each, naming the
-  record, the Check or the path.
+  that decides part of a Check belongs on the next list, with what
+  it leaves out. A whole test can name a current Check outside this
+  change without adding it to the results.
+- **Intent that looked missing, wrong or unclear.** Name an open
+  expectation, an inaccurate Description, code with no explanation
+  or a Check that would have let a mistake through. Include any
+  missing connection you found. Give one item per finding with the
+  record, Check or path it concerns.
 
-Run `intent report <form>`. Intent checks that the form accounts for exactly
-the Checks your change brings as it now stands, and keeps it. A kept report
-is final. It is one agent's account of one change: Intent stores it apart
-from the records and never adds it into a standing.
+Run `intent report <form>`. Correct field errors in the same form. For
+`FORM_HEADER` or `FORM_CHECKS_CHANGED`, run `intent checks` again on
+the complete change and apply the Checks afresh. Leave the header as
+Intent wrote it.
 
-You write no intent, even when you can see the fix. The agent that works on
-the intent reads your report, reads the test or the code you pointed at, and
-writes the record. That step is what stops a record from being bent toward
-the change that prompted it.
+With the same IDs, Intent keeps a complete report and warns separately
+about code movement and changes to each [Check's basis](reports.md#basis).
+Read the evidence against the original Claim. Both comparisons end at
+submission. Later edits require fresh evidence.
 
-## When there are many
+The file under `intent/.reports/kept/` is final. Its source stays in
+`intent/.reports/` so a save from an open editor cannot disappear.
+Only names without a kept counterpart are pending. Let a save finish
+before submitting. After a late correction, compare the source and the
+kept report. Use a fresh form to record a new examination.
 
-A change to a shared file can bring many Checks. Take them in the order given,
-most direct first. Give full care to the ones that name a mistake your change
-could have made. Do not answer the rest in bulk. For each one you did not
-apply, give the true reason: a browser test this machine cannot run, or a
-Check that concerns code your change did not reach. An honest
-"not applied" tells the next reader exactly what is still unexamined. A
-hundred identical lines tell them nothing.
+## Leave a useful account of the implementation
+
+The report stays in this checkout. Tell the person what changed,
+which expectations you examined and what still needs attention.
+Identify any Check you expected to see but missed. Its absence from
+the form can hide a missing relation or an omitted path.
+
+If your task includes maintaining intent, use [`intent guide`](OPERATING.md)
+and `intent guide writing` now. Reopen the implementation and the
+handoff. Update the Description with the path from caller to effect,
+the reason for the design and any dependency a later edit must take
+into account. Check each named test against the whole claim before
+adding a tie. Keep the result of this run in the report.
+
+If the code already existed before the first records, start from the
+same path through the code. Say where the reason for a choice is unknown. Give
+the person the observable consequences of any choice that still needs
+their decision.
 
 ## When a command refuses
 
-A refusal prints `error <CODE> <message>`, then a line saying what to do
-instead, and writes nothing. Three are common in this work.
+Read the code and next step in a refusal. Distinguish a failure to
+read a change from an empty change.
 
-- **Git cannot say where your change starts**: a detached HEAD, a shallow
-  clone, no default branch. Name the start with `intent checks --base <rev>`,
-  or give the changed paths: `intent checks <path>...`.
-- **Git cannot say what changed at all**: the project is outside git, or its
-  repository ignores it. Give the changed paths. `--base` does not help
-  there.
-- **The form no longer fits the change.** `intent report` lists each problem
-  with its line. When your change has since come to bear on other Checks, run
-  `intent checks` again for a new form.
+- If Git cannot find the start, give `intent checks --base <rev>`.
+  Outside Git or in an ignored project, use `intent checks <path>...`.
+  For `CHANGE_READ`, restore access to the index or files. Explicit
+  paths can replace discovery. A form still needs readable changed files.
+- For field errors correct the named lines and retry the same form.
+  `FORM_CHECKS_CHANGED` needs a fresh selection and fresh answers.
+- For `FORM_EDITED`, read the latest saved answers before retrying.
+  For `FORM_WRITE`, check space and write access. With `FORM_KEPT`,
+  inspect the existing final account. A later edit cannot replace it.
 
-## What no check sees
+## State the limits
 
-- Whether you ran what the report says you ran. Intent checks that every
-  Check is accounted for, and nothing more.
-- Whether the judge was someone other than you.
-- Whether you read what Intent gave you before you changed the code.
-- Whether the test you named decides the whole Check. The agent working on
-  the intent will read the test. Until then it is your word.
+Intent checks that the report accounts for the selection. It cannot
+establish whether you read the records, ran the test, chose a test
+that decides the whole claim or obtained an independent judgment.
+Give the next reader the evidence, the judge's identity and the
+limits of the work.
 
 ## Where the exact rules are
 
 | For | Read |
 | --- | --- |
 | what Fetch takes and gives, and how records are reached from a path | [relations.md](relations.md#fetch) |
-| how Intent reads your change from git | [relations.md](relations.md#change) |
+| how Intent reads your change from Git | [relations.md](relations.md#change) |
 | the list of Checks for a change, and what a judge is given | [relations.md](relations.md#checks-for-a-change), [checks.md](checks.md#judge-of-a-change) |
 | the report form, how a filled form is read, and the kept report | [reports.md](reports.md#form) |
 | every refusal and its code | [project.md](project.md#outcomes) |

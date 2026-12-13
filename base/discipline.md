@@ -1,152 +1,171 @@
 # Disciplines and Packs
 
-A Discipline states a practice: how work of some kind is done well. This page
-is for two readers. If you are adopting a Pack into a project, read the first
-three sections. If you are writing a Discipline for a Pack, read the whole
-page. Read [principles.md](principles.md) first: this page leans on
-principles 1 and 11.
+A Discipline teaches a practice that projects can adopt together
+with the Checks that protect it. Give its scope, the mistake it
+prevents, the action to take and the conditions that justify an
+exception. Start with [the principles](principles.md).
 
-## What a Discipline is
+When a store read fails, an app may keep showing yesterday's list.
+That can be a reasonable response to a failed background refresh if
+the value already on screen is still valid and the next refresh will
+retry. If the person has lost access, the same response exposes data
+they may no longer see.
 
-A Behavior, an Assurance and a Blueprint are about one product. A Discipline
-is about a kind of work, in any product: how errors from a store are handled,
-how an input boundary is tested, how a change to a public interface is rolled
-out.
-
-A good one hands over judgment. It says what to do, what goes wrong without
-it, when it applies, and when to set it aside, so that an agent can use it in
-a situation its author never listed. It carries Checks of its own, and they
-ask how a change was made.
-
-## Why Disciplines come in Packs
-
-How to write good JavaScript does not change when the product does. So
-Disciplines are not written in the project. They are written in Packs, each
-released on its own schedule, and a project adopts a release as it stands.
-
-That keeps two things true. A practice improves in one place and reaches
-every project that adopts the next release. And a project's copy is always
-exactly what was released, so anyone can tell what the project follows by
-reading the release.
+The project chooses [where to use a Pack](#adopting-a-pack). The Pack
+author [writes the practice](#writing-a-discipline) and its Checks.
+Either reader can [try the exception](#review-it-as-a-pack-author)
+against a real change.
 
 ## Adopting a Pack
 
-`intent adopt <release folder> --applies '<glob>'` copies a release into
-`intent/discipline/<pack>/` exactly as released, and records in the project
-file the Pack's name, its version, a fingerprint of its files, and the paths
-it applies to.
+Read the Disciplines and their Checks before choosing the paths. A
+testing Pack that tells you how to examine assertions may belong on
+tests. A practice about errors from the store may need to reach code
+that never opens the store itself. Look for the caller that can hide
+the error.
 
-- **Choose the paths narrowly.** The Pack's Disciplines, and their Checks,
-  reach every change in the paths you give. A testing Pack applied to
-  `tests/**` reaches changes to tests. Applied to `**`, it reaches every
-  change in the project, and every agent is handed Checks about work it is
-  not doing.
-- **Never edit the copy.** Intent reports a copy that differs from its
-  release, and the next adoption replaces it.
-- **When the project needs its own rule about a practice**, stricter or more
-  specific than the Pack's, write a Blueprint, name the Discipline in it with
-  `practice`, and put the project's own Check there
-  ([blueprint.md](blueprint.md)).
-- **When a practice turns out wrong or missing**, the lesson goes to the
-  Pack's next release. Whether a lesson is about this product or about the
-  practice in general is the person's call
-  ([keeping-true.md](keeping-true.md)).
-- **On an update**, Intent says what changed in the Pack and which of the
-  project's own records name a changed Discipline. Reread those.
+`intent adopt <release folder> --applies '<glob>'` copies a local
+[release](../spec/packs.md#release) into `intent/discipline/<pack>/`
+byte for byte. Intent records its name, version, fingerprint and globs
+in `intent/intent.json`. Quote the glob so the shell leaves it for
+Intent. A Pack's [globs](../spec/project.md#globs) start at the
+project root.
+
+Every matching change brings **every Discipline and Check in the
+Pack**. Choose paths that include the work at risk. Try a path near
+the edge too. If the Pack seldom concerns the changes that receive
+it, reconsider the paths or the choice of Pack.
+
+### Try the Pack on both sides of its scope
+
+Reminders adopts `js-async` for `src/**`. From that project, try the
+writer, a possible new helper and a test, one at a time.
+
+```sh
+intent read discipline:js-async.errors-never-swallowed:store-errors-surface
+intent checks --list src/store/store.js
+intent checks --list src/reminders/import.js
+intent checks --list tests/store/crash.test.js
+```
+
+The first two paths match the Pack, even before the helper exists.
+The test path falls outside `src/**`. If the practice reaches it anyway,
+read the reason. A written connection can bring a Discipline by
+another route. The word "store" in a file name brings nothing by
+itself. The listings start no report form.
+
+A path gets the practice to a reader. Only the change can show whether
+the practice concerns this work. A change to a label under `src/` may
+leave every store operation and handler alone. Write the Check so that
+the reader can tell and say why. The report still accounts for it.
+
+### When the project needs a rule of its own
+
+Take the failure the practice names to the people who know the
+product. What is at risk here? What would they want to require even
+if the Pack changed? Record a project decision about the practice in
+a [Blueprint](blueprint.md). Write the project's Check there, with
+`- practice <discipline id>` under **Relations**. Leave the adopted
+copy exactly as released. A Discipline writes no relations.
+
+For example, a practice about testing malformed input asks whether
+a refusal leaves anything half written. Imagine a change in Paint
+Studio that overwrites the browser's saved copy before the parser
+rejects a bad project. The parser would still be right. The studio's
+Blueprint calls for evidence through Open project itself and names
+the practice.
+
+```markdown
+- practice discipline:test-strategy.malformed-input
+```
+
+The project's Check asks about the saved copy and the drawing on
+screen. A test of the parser alone could miss both. Look for a test
+that opens a bad project, observes the refusal and compares both
+with their earlier contents. Try a second bad file immediately after
+the first. The old error might still be on screen while the next file
+loads. The test in `tests/studio.spec.js` waits for the particular
+error each file should produce. Even the oversized file is otherwise
+valid JSON. The decision about where to test follows
+from what this studio can lose. A command line importer might need a
+fresh reader of the destination file instead.
+
+Try `intent checks --list tests/model.test.mjs` in Paint Studio. Its
+Pack applies to `tests/**`, so the change brings the Pack and, through
+this Discipline, the Blueprint with the project's own Checks. Now try
+`intent checks --list src/model.js`. The model's Description follows
+the Blueprint, which brings this Discipline even outside the Pack's
+paths. That route alone brings no other Discipline in the Pack.
+
+### When a Pack changes
+
+[Adopt the new release](../spec/packs.md#adopt). Omitting `--applies`
+keeps the earlier paths. On a first adoption with no paths, nothing
+matches through the Pack yet. If you give new globs, give the whole
+set you want, repeating `--applies` for each.
+
+Read what changed or disappeared. Revisit the Blueprints Adopt names,
+the Checks they hold and any [test ties or folder rules](description.md#relations)
+that depend on a changed Check. Run `intent validate` and try the
+paths again. A general lesson goes back to the Pack's authors for a
+future release. A mistaken description of this project's code can be
+corrected here.
 
 ## Writing a Discipline
 
-A release is a folder with the Pack's name, version and title, and one record
-for each practice. The Packs give each record four sections: **Practice**,
-**Applicability**, **Guidance** and **Checks**.
+Work in the Pack's release folder, outside any project that has
+adopted it. Name one practice in the title. "Errors from the store
+are never swallowed" tells the reader what to look for. "Error
+handling" gives a topic.
 
-**One practice per record, and the title states it.** "Errors from the store
-are never swallowed" tells an agent what to do. "Error handling" tells them a
-subject.
+The example Packs use four sections. Use the space to give the
+reader a decision they can make for themselves.
 
-**Practice.** What to do, and what goes wrong without it. Name the failure an
-agent would recognise: "a `catch` that logs and returns a default hides a
-lost write behind a screen that looks fine". Advice with no named failure is
-followed until it is inconvenient. Say what the advice rests on, and keep its
-limits visible: one project where it worked does not establish that it works.
+- **Practice.** What should someone do, and what goes wrong otherwise?
+  A handler that logs and returns a default can make a failed read
+  look like a successful read of an empty list. Say what the advice
+  rests on. One project where it worked establishes little about
+  another.
+- **Applicability.** What facts bring the practice into play? Which
+  facts would make an exception safe? "Except for cache refreshes"
+  leaves out the very fact at issue in the opening example.
+- **Guidance.** Take the reader to the place where a mistake is most
+  easily missed. Follow a rejection through a helper into the caller
+  that treats the result as success. Show how to handle it there.
+- **Checks.** Choose the mistakes a reader could actually find in a
+  change. Put the Check beside the words that warrant it. If the
+  Checks have a section of their own, say there which cases they
+  protect. A practice can teach useful judgment without a Check.
 
-**Applicability.** The situation, described so that an agent can tell whether
-they are in it, and the cases where the practice should be set aside, each
-with its boundary. "Always" turns a preference into a rule nobody can defend.
-"Except a background refresh of a cache, where the value already shown is
-still right to show" is a boundary an agent can apply.
+### Give the reason someone would change course
 
-**Guidance.** How to follow it: what an agent would actually do, the signs
-that it is being followed in name only, and what to do instead.
+| Kind of practice | What another reader needs |
+| --- | --- |
+| Choosing between alternatives | What each gains and costs. Small changes are easier to review, but changing one end of a protocol alone might leave the two unable to talk. |
+| Reviewing a piece of work | What a superficial effort misses. A line-by-line account of a cache may never tell the reader who invalidates it. |
+| Investigating a failure | What each step can teach. If the environment that showed a fault is missing, say which part of the proposed fix remains unexamined. |
+| Following a sequence | Which steps depend on earlier ones and where to resume after an interruption. A migration stopped after the write may need a read before any retry. |
 
-### The kind of practice tells you what to say
+## Derive a Check from the change
 
-**A choice between alternatives.** "Prefer small changes." Teach the forces:
-what each alternative gains and costs, and the signs an agent can actually
-see that favour one. Say what would change the answer. A coupled change to
-both ends of a protocol cannot be split without an invalid state in between,
-and a rule about line counts cannot tell an agent that.
+Find the smallest edit that introduces the failure. Then find the
+closest edit the practice permits. Try both through a helper whose
+body did not change, and again with only the helper changed. A Check
+that looks just at new store calls can miss both.
 
-**A way of shaping or reviewing something.** "Document the code." Tie the
-concern to properties an agent can observe, and show how the practice is
-satisfied cosmetically: a line-by-line paraphrase documents nothing, while
-one sentence on who invalidates the cache lets a maintainer reason about a
-change. Say when the thing needs no such treatment.
+A [judge of a change](judge.md) can inspect the change and the code
+around it. They may need to follow a caller outside the matching path.
+They cannot reconstruct an unrecorded conversation, the author's
+plan or a report yet to be written. Leave advice about those in the
+guidance. Where a test can decide a claim, use `test` even before one
+exists. For instance, a test can regenerate files with a pinned
+generator and compare the bytes with the copies committed alongside
+the source. It takes a reader to decide whether a changed handler
+still tells the person the truth.
 
-**A way of finding something out.** "Reproduce a bug before fixing it." Say
-what each step can teach and how that changes the next step. Say how to stop
-honestly: when the environment that showed the bug is not to be had, a missing
-reproduction is not a successful examination, and the confidence in the fix
-is lower for it.
-
-**A sequence of steps.** "Plan, implement, review." Say what each step
-contributes to the next, which orderings are necessary and which are only how
-it was written down, and what to do after an interruption. Do not force the
-ceremony of a migration onto a one-line fix.
-
-## A Discipline's Checks
-
-A Discipline's Checks ask whether a change was made the way the practice
-says. Almost all are applied by judgment, since they concern how the work was
-done and not what the software does.
-
-- **Decidable from what a judge is given.** A judge sees the Check, the
-  Discipline and the change. A Check about what the agent was asked, or about
-  what its report says, cannot be decided from those. Write Checks about what
-  is in the change.
-- **Few.** Every change in the Pack's paths is handed every one. A Pack with
-  eighty Checks hands eighty to an agent that changed one test. Keep the
-  Checks that catch a mistake a change is likely to make, and leave the rest
-  of the practice to the Guidance.
-- **Each names the mistake.** "The change adds no store call whose failure is
-  caught and dropped" names it. "Error handling follows the practice" names
-  nothing ([checks.md](checks.md)).
-- **Each says which changes it is about.** A Pack's Checks go to every change
-  in its paths, and most of those changes are not of the kind the practice
-  concerns. "A change that adds or alters an input boundary tests it with each
-  malformed class that applies" lets an agent whose change touches no input
-  boundary say so in a line and move on. A claim with no such opening is asked
-  in full of every change.
-
-## A weak Discipline, and what it lets through
-
-```markdown
-# Testing
-
-Write good tests.
-
-## Practice
-
-Tests should be thorough and cover edge cases.
-```
-
-Nothing here can be followed or broken. It names no failure, no situation, no
-exception and nothing an agent would do differently after reading it. A Check
-derived from it could only ask whether the tests are good.
-
-The Discipline below is a few paragraphs long and can be followed: what to do
-with a failed store call, what goes wrong otherwise, where it applies, and
-the one case to set it aside.
+Read this Discipline from `js-async`, the Pack Reminders adopts.
+Which changes would you look at if you had only **Practice** and
+**Applicability**? Now try to find the same changes from the Check.
 
 ```markdown
 ---
@@ -189,9 +208,53 @@ store call's rejection is left unhandled.
 **Applied by.** judgment
 ```
 
-## What no check sees
+## Review it as a Pack author
 
-- Whether a practice is good advice. A valid Pack is a well-formed one.
-- Whether the paths a project gave are the paths the practice fits.
-- Whether a judge could decide a Discipline's Check from the change alone.
-- Whether a lesson sent to the Pack belonged in the project, or the reverse.
+| What changed | What would distinguish a failure from a permitted case |
+| --- | --- |
+| A new caller uses an old helper that turns a failed read into an empty list. | Follow the result to the screen. Can the caller tell an empty list from a failure? |
+| An existing helper starts catching a write error and reporting success. The store call is unchanged. | Follow the error from the write through the changed handler. A log line alone leaves the caller believing the write succeeded. |
+| A background refresh fails. The value already on screen remains valid and the next refresh retries. | Verify all three conditions. A valid value shown for the first time would fall outside this exception. |
+| The same refresh fails just after access to the list was withdrawn. | If the old value may no longer be shown, the exception is lost even though the next refresh will retry. |
+
+Use a project's Behavior or Assurance to find out who may see the
+list now. Read the Descriptions to find where the value came from,
+where the failure goes and what will retry. If those records cannot
+explain why it is safe to keep showing the list, bring the concrete
+case to the person. A Discipline cannot grant access or decide when
+it ends.
+
+For a Check that mentions only **added calls**, the changed handler
+is the case to try. For one that bans **every** caught failure, try
+the permitted refresh. A Pack author could express both boundaries
+in a revision like this.
+
+```markdown
+### Check store-errors-surface
+
+**Claim.** When a change adds a caller of the store, even through a
+helper, or alters an operation or its handling of failure, the failure
+reaches code that can report it or retry it in view of the person.
+A background cache refresh is exempt only if the value already shown
+remains valid to show and the next refresh retries.
+
+**Fails when.** A failure is lost, becomes an apparent success or is
+treated as an allowed refresh without meeting the exception.
+
+**Evidence.** Follow each affected call through helpers and handlers
+up to what the caller is told. For a refresh, establish that it runs
+in the background, why the displayed value is still valid and where
+the next refresh retries.
+
+**Applied by.** judgment
+```
+
+Ask another reader to try the four changes against the proposed words.
+Change one more fact. Keep the value valid but remove the retry. Which
+words rule that out? If a judge can find the retry but cannot tell
+whether the value is still safe to show, the exception remains
+undecided. Name the missing evidence.
+
+When reviewing an adopted Check, judge the change against the words
+actually released. [Hand on the gap](keeping-true.md#what-the-agents-writing-code-reported)
+separately. Only the Pack's authors change the practice.

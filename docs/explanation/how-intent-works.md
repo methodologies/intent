@@ -1,311 +1,228 @@
 # How Intent works
 
-Intent keeps what a project means to do, written so that agents can find it,
-use it and keep it true. This page explains how it is shaped and why. The
-model it explains is [SPEC.md](../../spec/SPEC.md); where this page and a
-contract differ, the contract holds.
+The [Reminders app](../../examples/reminders/README.md) can return
+a snoozed reminder at exactly the right time and still get snoozing
+wrong. If the code resets the whole queue, the reminder to pay the
+rent might move too.
 
-## What Intent is for
-
-A coding agent starts each task with the task and the code. What the software
-is meant to do for the people who use it, what it must never do, what was
-agreed about its design: none of that is in front of it. It lives in old
-conversations and in the heads of whoever has been around longest. So the
-agent writes a change that runs, passes the tests that exist, and breaks a
-promise nobody told it about.
-
-Intent keeps a project's intent where its agents can use it. In the project's
-own repository it holds what the software must do, how well and how safely it
-must do it, the design that was agreed, how the code actually works, and how
-to build well here. Inside those records it keeps Checks: claims about the
-software, each saying what would show it false. And it gives every agent the
-part that bears on the work in hand. Before an agent writes code, it gets what
-its change must keep and the design it must follow. After, it gets the Checks
-that bear on what it changed, applies them, and reports what held.
-
-The work divides one way throughout. People say what the software is meant to
-do. Agents write that down and derive the Checks. The agent that changes the
-code applies them. Intent keeps the record and finds exactly what bears on a
-change. It runs no test, takes no agent's word, and never says that a Check
-passes.
-
-No Check catches everything. When an error gets through, the person who
-notices sharpens a Behavior, adds a Check or corrects a practice, and the next
-agent to touch that code is handed it. A project's intent comes to hold what
-the project has learned, in the one place every later change passes through.
-
-## Two kinds of work
-
-- **Code work.** An agent writing code fetches the intent that bears on its
-  task, writes the code, asks for the Checks that bear on its change, applies
-  them, and reports. It writes no intent: what it learns travels in its
-  report.
-- **Intent work.** An agent working on intent turns what people want into
-  records and Checks, and keeps them true as the code and the product change.
-  Code does the mechanical parts: IDs, placement, validation, the list of
-  open work, what changed under each record, moving Descriptions when code
-  moves. The agent writes the meaning, and the person judges it, through the
-  agent.
-
-The agents doing the two kinds of work need not be the same, and one agent
-may do both. Each has its first page. An agent writing code reads
-[USING.md](../../spec/USING.md), which `intent guide using` prints, and needs
-no other. An agent working on intent reads
-[OPERATING.md](../../spec/OPERATING.md), which `intent guide` prints, and
-then the pages of the [base](../../base/README.md) for the record in hand.
-
-## Five layers, and Checks inside them
-
-[What a project keeps](what-a-project-keeps.md) explains each layer with a
-record of it, and [Checks](checks.md) what a Check holds and how one is
-decided. In short:
-
-A project's intent is written in five layers. Each is a kind of record, one
-Markdown file each, and each answers a different question:
-
-| Layer | Says | In the reminders example |
-| --- | --- | --- |
-| Behavior | what the software does for the people who use it | `behavior:reminder-fires-time-once-even`: a reminder fires at its time, once, even if the app was closed |
-| Assurance | how well and how safely the software must do it, and its limits | `assurance:no-reminder-shown-set-ever-lost`: no reminder shown as set is ever lost |
-| Blueprint | a structural decision and its tradeoffs | `blueprint:only-scheduler-fires-reminders`: only the scheduler fires reminders |
-| Description | how a unit of code works | `description:src.scheduler.queue-js`: the scheduler's queue in `src/scheduler/queue.js` |
-| Discipline | how to build well, in any project of its kind | `discipline:js-async.errors-never-swallowed`: errors from the store are never swallowed |
-
-The layers are kept apart because they change at different paces. What the
-software does for its users changes when the product changes; how a file works
-changes with every edit of it. A Behavior that named its files would go stale
-on the next refactor, so it names none, and the Descriptions of the code that
-serves it name it. A Discipline holds in any project of its kind and changes
-more slowly than any one product, so Disciplines come in Packs, released on
-their own and copied into a project as released.
-
-**A Check** is written inside the record whose meaning it protects, in any
-layer. It states a claim, the wrong programs it exists to catch, and how it is
-applied: by a test, by judgment, or none yet. It may also say what establishes
-the claim, the evidence that decides it, and what holding does not establish,
-each as a paragraph. A report gives each Check one of four results: held,
-failed, did not decide, or not applied.
+The **Behavior** describes what should happen to the reminder you
+snoozed. It also says every other reminder must stay as it was.
+The **Check** under Edge cases gives that second expectation its
+own evidence.
 
 ```markdown
 ### Check others-untouched
 
 **Claim.** Snoozing one reminder changes no other reminder.
 
-**Fails when.** Another reminder of the same person is delayed, dismissed or
-fired by the snooze, as when the snooze reschedules everything that is due.
+**Holds when.** The other reminders keep their own due times and
+delivery state. The one that already fired stays quiet. The one still
+waiting fires once at its original time.
 
-**Evidence.** A test with two reminders due in the same minute, which snoozes
-one and reads the time and the state of the other.
+**Fails when.** A different reminder is delayed, dismissed or sent again,
+as when the snooze reschedules every reminder.
+
+**Evidence.** Let A and B fire together and leave C due later. Record B
+and C before snoozing A and compare them immediately afterwards. Count
+each one's notifications separately through C's original due time.
+
+**Limits.** This leaves the timing of A's return to the Check in Outcome.
 
 **Applied by.** test
 ```
 
-Its ID is its record's ID, a colon and its slug:
-`behavior:snoozed-reminder-comes-back-once:others-untouched`. It sits inside its
-record because the agent who applies it gets the Check and the record around
-it, and nothing else. The record is what tells that agent what the claim is
-for. When the record's meaning changes, its Checks are beside it, in the same
-file and the same review.
+The Check has the ID
+`behavior:snoozed-reminder-comes-back-once:others-untouched`. The first
+part identifies the record. The last part, `others-untouched`, identifies
+the Check within it. Whoever changes the promise can see the Check in
+the same file and review both together.
 
-The craft of each layer, and of deriving and judging Checks, is the
-[base](../../base/README.md).
+## Two kinds of work
 
-## Intent never runs a Check, and keeps no verdict
+**Working on intent** can begin with an outcome someone wants or
+with a piece of code already doing the work. An agent reads the
+code, captures what it does in a Description and connects it to the
+outcome. If you have settled an outcome before any code exists,
+an agent can already write the Behavior and derive Checks. Another
+reader challenges those Checks. The person responsible reviews the
+proposed changes with `intent review` or in the
+[Portal](../how-to/read-the-intent-in-the-portal.md).
 
-Intent says how each Check is applied. The agent writing code applies it: it
-runs the test that applies the Check, or gives a judgment Check to a judge
-other than itself. Then it fills a report form and keeps it with `intent report`.
+**Writing code** uses the account the project already has. Before
+editing, the agent looks up the relevant intent. Afterward it runs
+tests, seeks judgment where needed and reports what it observed.
+The original Checks stay in place during that assessment.
 
-Intent runs nothing of the project's. The tests, the build and the judges
-belong to the project and its agents, and differ from one project to the
-next. Intent only hands each agent the Checks that bear on its change and the
-form to account for them.
+One agent can do both jobs. If the implementation returns a reminder
+after nine minutes, the same agent can record that fact and explain
+the calculation. The ten-minute expectation still stands until the
+person who set it changes it.
 
-A kept report is one agent's account of one change: what it found when it
-applied the Checks it was handed. Intent stores reports in
-`intent/.reports/kept/`, apart from the intent and out of git, and never
-folds them into a standing. `intent reports` lists them with no totals.
-Nothing in Intent says that a Check passes, because no such statement would
-stay true: it held for one change, at one revision, as one agent applied it,
-and some agents judge their own work. The next change can break it.
+The [guide to using intent](../../spec/USING.md) comes from
+`intent guide using`. The [guide to working on intent](../../spec/OPERATING.md)
+comes from `intent guide`. The [base](../../base/README.md) goes deeper
+into writing and judging records and Checks.
 
-The same holds for a Check's strength. A judge other than the Check's author
-asks what wrong implementation would still pass it. The answer changes the
-Check's text; Intent records no verdict on it.
+## Where a Check gets its meaning
 
-Why a judge other than the author: the author of a change, or of a Check,
-reads it with its intended meaning already in mind, and cannot see what the
-words leave open. The next agent reads only the words.
+Suppose the app is closed when the ten minutes are up. The Behavior says
+the alert comes on the next start, marked late. An **Assurance** says
+what must survive a crash once the app confirms a reminder. A
+**Blueprint** says only the scheduler can send it. A **Description**
+explains how snoozing replaces a queue entry today. A **Discipline**
+says how to handle a failed write.
 
-## Code never names Intent
+Those [five layers](what-a-project-keeps.md) can change independently.
+Replacing the queue can change the Description while leaving the ten
+minutes intact. Each layer can hold [Checks](checks.md). One successful
+delivery tells us little about whether a screen can bypass the scheduler
+or whether another reminder moved. Each claim needs evidence that can
+distinguish its own failures.
 
-Intent refers to code. No source file, test or comment names a record or a
-Check. `intent validate` reports any code file that holds an existing ID
-(`CODE_NAMES_ID`).
+`intent read` with a Check ID shows the section it protects, the record
+around it and the written connections in both directions. Follow a
+connection to see where a failure could arise. Each demand in the Check
+still needs support in its own record.
 
-The link runs one way, from intent to code, and it is made by placement:
+## How a Check reaches a change
 
-- **A Description sits at the mirror of its code.** The Description of
-  `src/scheduler/queue.js` is the file
-  `intent/description/src/scheduler/queue.js.md`. A fetch for a path finds
-  the Descriptions placed at it and above it, and those that cover it. The
-  code needs no comment pointing to it.
-- **A test is linked from its file's Description.** The Description of
-  `tests/scheduler/restart.test.js` writes
-  `applies behavior:reminder-fires-time-once-even:fires-once-after-restart, "fires once after restart"`.
-  The test's name is plain text that the test file holds; the test never
-  names the Check.
+The agent can ask about a file before it exists. Suppose a new sync job
+could send a reminder. From the example project, try
+`intent checks --list src/reminders/sync.js`. Two Checks arrive.
 
-So code stays free of Intent, and a record never needs code to name it back.
-When code moves, `intent follow` moves its Description from git, and the
-record's ID stays the same, so every relation that names it still holds.
+- The Description of `src/` uses `selects` to bring the Blueprint's
+  `no-second-sender` to every JavaScript file under it. A new caller
+  can bypass the queue without changing a line of the scheduler.
+- The project adopted a Pack of Disciplines for `src/**`. That brings
+  `store-errors-surface`, which asks whether the change drops a store
+  error.
 
-## No statuses
+The path is still missing. Once the file exists it needs an explanation
+of its own, by a Description placed at that file or a `covers` line
+naming it. Selecting a Check answers which promise is at risk. Applying
+it takes evidence. Here both Checks need a reader of the change.
 
-A record has no status field: no draft, approved or deprecated. Its header
-holds only its ID. What is on the main branch is in force. A draft lives on a
-branch, and history lives in git.
+Now try `intent checks --list src/scheduler/queue.js`. The queue's
+Description also reaches the Blueprint through `follows`. The sender
+Check appears once with both reasons. A second folder rule brings
+`failed-write-never-confirms` from the caller's Description. The queue
+could swallow a write error and let the caller announce success.
 
-So a change to intent is made like a change to code: on a branch, put before
-a person with `intent review`, and in force once merged. Intent records no
-approval, and nothing records who judged a change: the merge is the
-judgment. Nothing is computed into a standing either, so no file can say a
-record is "verified" while the code under it moves on.
+### What the commands follow
 
-## The index, and grep
+`intent fetch` takes paths, IDs or words from a task. `intent checks`
+takes changed paths. With no arguments both use the Git change,
+including uncommitted work and untracked files. A failed comparison
+leaves the change unknown. Giving paths directly tells Intent which
+files to consider and says nothing about their earlier contents.
 
-Everything Intent reads is plain Markdown and JSON in `intent/`. grep can
-search all of it:
+Both commands use the same [rules](../../spec/relations.md#walk).
 
-```sh
-grep -rn "assurance:no-reminder-shown-set-ever-lost" intent/   # the record's header, and every line that names it
-grep -rn "^- applies " intent/description/                       # which test applies which Check
-grep -rln "^### Check " intent/behavior/                         # Behaviors with Checks
-```
+- A code file brings the Descriptions placed at it, those that cover it and
+  those of folders above it. Intent follows written dependencies, for
+  example from a Description to a Behavior it serves and on to an
+  Assurance that bounds that Behavior.
+- Starting from a Behavior by ID, file or matching words also reaches
+  one step back to the code and designs that serve it. Words match
+  text. A differently worded promise can escape a search.
+- A whole-product Assurance reaches every change with paths. A Pack
+  brings its Disciplines where its patterns match, along with project
+  Blueprints that set their own rules for those practices.
+- A folder's `selects` rule brings only the named Check and its record
+  for context. Other Checks in that record need a separate reason
+  to appear. If a Description also reaches
+  that record through `follows` or `serves`, Intent brings all its
+  Checks and continues along its dependencies.
 
-The index in `intent/.index/` only makes reading fast. It is derived from the
-files, ignored by git, and refreshed whenever a file it depends on changed.
-Deleting it changes no answer. It never holds reports, so rebuilding it never
-removes one.
+Fetch names the records and selected Checks before it gives the records
+in full. If the answer runs long, the list still names them all and a
+continuation gives the rest. Read the limits too. A file may lack an
+explanation, a source may have changed or a broken record may have lost
+a Check from the answer. `intent validate` lists faults in the files.
 
-Prefer the commands for answers, though. grep finds the lines that name an
-ID; `intent read` shows every relation both ways, and `intent fetch` follows
-them, says why each record is included, and says what may be out of date.
+## What the evidence says about one change
 
-## Relations: written once, read both ways
+`intent checks --list` shows the selection, reasons and warnings without
+writing a form or even an index. Plain `intent checks` starts a fresh
+form when the change has paths, even if it brings zero Checks. Earlier
+forms and their answers stay intact. Both listings point out pending
+forms for the same Git base or the same list of given paths. The files
+can have changed in the meantime.
 
-Records name the records they relate to, in their `## Relations` section. A
-relation is written by whoever knows it when it becomes true, in the record
-they are writing, and only there.
+For a judgment, `intent checks --judge CHECK-ID` lists the paths that
+brought the Check and all the paths in the change. Give the judge the
+change itself too. For Git, the answer supplies commands for the focused
+diff and the whole diff. Read untracked files separately. A new caller
+elsewhere can change how an old helper is used.
 
-- The writer of a Description knows what its code serves, follows and keeps:
-  `serves behavior:reminder-fires-time-once-even`. The writer of a Behavior
-  cannot know which code will serve it, so a Behavior names no code.
-- A Behavior written after its Assurance writes
-  `bounded by assurance:no-reminder-shown-set-ever-lost`. An Assurance
-  written after the Behaviors it limits writes `bounds <behavior id>`
-  instead, as `assurance:reminder-text-never-leaves-phone` does. Never both.
-- A Blueprint that holds an adopted practice more strictly writes
-  `practice discipline:js-async.errors-never-swallowed`. A Discipline writes no
-  relation: where a Pack applies is in the project file.
+For each Check the agent records `held`, `failed`, `did not decide` or
+`not applied`, with the method, evidence or reason and, for a judgment,
+who judged. Intent runs no tests. It can check that every selected Check
+has one answer. It cannot tell whether the test ran or the judge saw
+the whole change.
 
-Code reads every relation both ways, so the other side never writes it back.
-Each relation is an edge from the record that depends to the record it
-depends on: a Description to the Behavior it serves, a Behavior to the
-Assurance that bounds it, whichever side wrote the line. `intent read` shows
-both directions: the relations a record writes, and every record with an
-edge to it.
+### Why the dates matter
 
-```text
-$ intent read assurance:no-reminder-shown-set-ever-lost
-1 record and 0 Checks, each complete, with its relations both ways.
----
-assurance:no-reminder-shown-set-ever-lost  No reminder shown as set is ever lost  (intent/assurance/no-reminder-shown-set-ever-lost.md)
-# No reminder shown as set is ever lost
+The [form header](../../spec/reports.md#form) records
+when it was made, a fingerprint of the change and the original claim
+and [basis](../../spec/reports.md#basis) for each Check. When the agent
+submits it with `intent report FORM`, Intent compares the selection
+again. A different set of Check IDs needs a fresh form. With the same
+IDs, two things can still change.
 
-Once the app has shown a reminder as set, that reminder fires, however the app
-stops, restarts or updates in between.
+- **The code moved.** A test run before the last edit describes the
+  earlier change. Check which version the agent actually ran.
+- **A Check's basis changed.** Its words, method, protected section,
+  record's meaning or tests in force changed. Read the result against
+  the original claim. A test can also change what it observes while
+  keeping the same file and name. Someone must still read the test.
 
-[...]
-Related from:
-  behavior:reminder-fires-time-once-even bounded by it A reminder fires at its time, once, even if the app was closed
-  behavior:snoozed-reminder-comes-back-once bounded by it A snoozed reminder comes back once, ten minutes later
-  description:src.reminders.reminders-js keeps it Setting a reminder, and dropping it when its todo is completed
-  description:src.reminders.snooze-js keeps it How snoozing reschedules a reminder
-  description:src.scheduler.queue-js keeps it The scheduler's queue: one stored entry for each reminder that is set
-  description:src.store.store-js keeps it The store: one document in one file, written whole or not at all
-  description:tests.store.crash-test-js applies it Tests of what the store keeps through a crash and a full disk
-Tests that apply its Checks:
-  assurance:no-reminder-shown-set-ever-lost:kept-through-crash: tests/store/crash.test.js "kept after a crash" (description:tests.store.crash-test-js)
-```
+Intent keeps a complete account with separate warnings for each
+difference. Every result stays with the Claim the agent received, even
+if someone later removes that Check from the project.
 
-The Assurance writes no relation, yet seven records relate to it.
+[Submission](../../spec/reports.md#kept-report) takes a final snapshot.
+If Intent cannot reread the form or its contents differ from what it
+assessed, it stops with `FORM_EDITED`. On success it records the time
+of submission and writes a separate, final account in
+`intent/.reports/kept/`. The source form stays intact in
+`intent/.reports/`. Only forms with no entry of the same name in
+`kept/` count as pending, even if a kept report is unreadable.
+A later save changes the source alone. A correction takes a fresh form.
 
-**How fetch follows relations.** `intent fetch` and `intent checks` start
-from what they are given (paths, IDs, words, or the change) and walk:
+`intent reports --check CHECK-ID` lists the accounts for that ID,
+newest first. The date in `--since YYYY-MM-DD` refers to when the
+account was kept, in UTC. In the local portal,
+[Changed paths](../reference/portal.md#changed-paths)
+shows what brings the Check today. [Reports](../reference/portal.md#reports)
+opens its history. The comparisons in each account end when it was kept.
+A result belongs to that attempt, even if today's Check has the same ID.
+Intent never adds up the results or gives a Check a lasting verdict.
 
-1. **Up, all the way**, along every edge: from the queue's Description to the
-   Behavior it serves, the Blueprint it follows and the Assurance it keeps,
-   and on from there. A change must keep everything its code depends on.
-2. **Down, one step**, from a record that was named or matched: from the
-   Behavior to the Descriptions and Blueprints that serve it. This shows the
-   code a Behavior touches, without pulling in the whole project.
-3. **The whole product**: every Assurance that writes
-   `bounds the whole product`, when anything was given.
-4. **Packs**: the Disciplines of every adopted Pack whose globs match a given
-   path, and the project Blueprints that hold their practice more strictly.
+## What the next agent inherits
 
-Each record comes with why it was reached, in groups from the most direct to
-the least: at the paths, named or matched; one relation away; further; and
-last, the whole product and adopted practices. The exact walk is in
-[relations.md](../../spec/relations.md#walk).
+The project keeps plain Markdown records and a JSON project file in
+Git. A record's header holds only its ID. It has no status field. A
+draft lives on a branch. The main branch holds the intent in force and
+Git keeps its history. You can search the files with `grep`. The index
+in `intent/.index/` speeds up reads and can be rebuilt from the files.
+Reports stay out of Git and out of the index.
 
-An `applies` line counts only when the test's name occurs, exactly, in the
-test file. Then the Check is applied by that test for every later change,
-until the line or the test changes.
+A record's [stamp](../../spec/currency.md#stamps) says which sources
+an agent last read it against. `intent drift` compares those sources
+with today's files. That includes code a Description explains, records
+named in relations and Checks named by `applies` or `selects`. A change
+to a Check can call for rereading a test's Description even when the
+Behavior's prose is unchanged. `intent stamp` records the reread on the
+agent's word.
 
-## What may be out of date
+In the example, the test `leaves other reminders alone` already examines
+B and C. Its file's Description has yet to name it for `others-untouched`.
+The agent writing code can run that test and name it under **Handing
+on**. Later, [working on intent](../how-to/work-on-intent.md), the same
+agent or another can read the assertions and add the tie. The next time someone changes
+snoozing, the answer will point straight to that test.
 
-A record is read against its sources: for a Description, its code file and
-the files it covers; for every record, the records its relations name; for a
-test's Description, the Checks it applies. After an agent rereads a record
-against them, `intent stamp` writes each source's hash into the record's
-`## Read against` section.
-
-`intent drift`, and the `May be out of date` lines of every answer, compare
-those hashes with the sources now. A record's own hash covers what it says,
-leaving out its Checks, relations and stamp, so editing a Check is not taken
-for changing what the record means. Nothing checks that a reread happened:
-a stamp is an agent's word. The rules are in
-[currency.md](../../spec/currency.md#stamps).
-
-## Every answer stands on its own
-
-Every answer says what its parts are and what to do with them, and closes
-with its limits: what may be out of date, what nothing covers, what was not
-searched, what could not be read. An agent that has read nothing else can act
-on it. A read is never blocked by broken intent: it answers what it can, and
-names what it could not read. Only `intent validate` lists every fault.
-
-## Why this works for coding agents
-
-- **The agent starts from what was meant.** What its change must keep is in front
-  of it before it writes, most direct first, with the reason each item is
-  there.
-- **It reads what bears on its work and not the rest.** Relations written by
-  the people and agents who knew them carry it from a file to every
-  Behavior that file serves and every Assurance it must meet.
-- **The records can be broken.** Each Behavior and Assurance says what would
-  contradict it, so the agent can tell whether its change kept one.
-- **The Checks say what failing looks like.** A Check names the wrong programs
-  it catches, the evidence that decides it, and what a pass leaves unexamined.
-- **Nothing rests on the agent's own word.** Tests decide what tests can. A
-  judge other than the author decides the rest. Where the author judged alone,
-  the report says so.
-- **What the agent learns is kept.** Its report hands on the tests that decide
-  Checks and the intent that looked wrong, to the agents who can act on it.
-- **It is plain files.** Everything Intent reads is Markdown and JSON in the
-  repository. Grep works without Intent, and Intent only makes it fast and
-  exact.
-- **It gets better with use.** Each error that gets through becomes a sharper
-  record or a new Check, handed to the next agent that touches that code.
+The [model](../../spec/SPEC.md) and its contracts give the exact rules.
+[Write code with Intent](../how-to/write-code-with-intent.md) follows
+one change from fetch to report.

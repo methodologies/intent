@@ -1,0 +1,39 @@
+{
+  "project": "project/tiny",
+  "checksNow": [
+    "assurance:reminder-app-accepted-never-lost:survives-kill",
+    "assurance:reminder-app-accepted-never-lost:set-means-saved"
+  ],
+  "added": [],
+  "dropped": [],
+  "kept": false,
+  "codeMoved": false,
+  "changedChecks": [],
+  "results": [
+    {
+      "check": "assurance:reminder-app-accepted-never-lost:survives-kill",
+      "result": "held"
+    },
+    {
+      "check": "assurance:reminder-app-accepted-never-lost:set-means-saved",
+      "result": "did not decide"
+    }
+  ],
+  "handingOn": {
+    "Tests that apply Checks": [
+      "none"
+    ],
+    "Intent that looked missing, wrong or unclear": [
+      "README.md leaves the meaning of \"set\" unclear.",
+      "src/scheduler/queue.js leaves the commit point unclear."
+    ]
+  },
+  "diagnostics": [
+    {
+      "file": "intent/.reports/2026-11-16-5e6f.md",
+      "line": 33,
+      "code": "FORM_BLOCK_REPEATED",
+      "severity": "error"
+    }
+  ]
+}

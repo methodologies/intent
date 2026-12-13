@@ -3,44 +3,54 @@
 ---
 # The last saved drawing comes back on reload
 
-When the page loads again, the studio restores the last document it saved in this browser.
+Reloading restores the last drawing saved in this browser. The artist
+starts a fresh undo history.
 
 ## Outcome
 
-After each edit, and after selecting a layer, the studio saves the document in this browser: its dimensions, its layers in order with their names, visibility, opacity and marks, and the selected layer. The next time the page loads it opens that document. History is not saved, so a restored drawing starts with nothing to undo.
+After an edit or layer selection, the studio saves the document in
+this browser. It includes the dimensions, layer order, names, visibility,
+opacity, marks and selected layer. On reload the studio opens that
+document with nothing to undo.
 
 ## Edge cases
 
-- Saving and restoring hold for one editing tab in the same browser profile and address, while the browser keeps its storage. Two tabs overwrite each other's saved copy, and the last write wins on reload; nothing detects it.
-- A saved copy that cannot be read or fails validation is not opened: the studio starts blank and says that recovery failed.
-- Autosave is not a backup. Clearing the browser's data loses it; a downloaded project is the portable copy. Cloud storage and syncing between devices are not part of the studio.
+- Recovery assumes one editing tab, one browser profile and the same
+  address. Two tabs can overwrite each other. The last write wins.
+- If the studio cannot read or validate a saved copy, it opens a blank
+  drawing and reports the recovery failure.
+- Clearing browser data loses the saved copy. Download a project to
+  keep a portable copy. The studio offers no cloud storage or device sync.
 
 ### Check reload-restores
 
-**Claim.** After a reload, the document and its visible pixels are exactly as
-they were: layers, names, order, visibility, opacity and marks.
+**Claim.** Reload restores the drawing's pixels and entire saved
+document, including layer order, names, visibility, opacity and marks.
 
-**Holds when.** The page really navigates, so a document kept only in memory
-cannot pass.
+**Holds when.** After a fresh page load, the canvas matches the earlier
+image. The saved document and a new download both match the original
+document, including its hidden content.
 
-**Fails when.** Any of these differs after reload.
+**Fails when.** The page opens blank, changes any saved field or renders
+different pixels. Reading the previous storage value alone could miss
+a failure to restore it.
 
-**Evidence.** A browser test that builds a two-layer drawing with a renamed,
-part-transparent, hidden layer, reloads the page, and compares the autosaved
-document, the canvas image and the project it then downloads with the document
-and the image from before the reload.
+**Evidence.** Paint two layers. Rename one, change its opacity and hide
+it. Record the document and canvas. Reload the page, read the saved
+copy, capture the canvas and download the project for comparison.
 
 **Applied by.** test
 
 ### Check reload-starts-new-history
 
-**Claim.** A document recovered on reload starts a new, empty history.
+**Claim.** Reloading a saved drawing starts with an empty history.
 
-**Fails when.** Undo is available right after a reload, or reaches edits from
-an earlier session.
+**Fails when.** Undo is available immediately after reload or reaches
+an edit from the earlier session.
 
-**Evidence.** The code that restores a document when the page starts, read for
-what it does to the history.
+**Evidence.** Trace startup from the saved copy through construction of
+the model to the enabled state of Undo. Look for a path that restores
+the drawing by editing an existing document.
 
 **Applied by.** judgment
 

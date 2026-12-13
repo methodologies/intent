@@ -1,31 +1,36 @@
 ---
 {"id":"description:src.notify.notifier-js"}
 ---
-# The notifier that keeps what it was asked to send
+# The notifier records sends in order
 
-`notifier.js` stands where the phone's notification service will be: it
-accepts a notification and keeps it.
+`notifier.js` keeps the notifications the scheduler sends. Tests can
+inspect each send without a phone.
 
 ## How it works
 
-`send` appends the notification to `sent`. A notification is the reminder it
-is for, the moment it was sent, and whether it is late.
+`send` appends the reminder ID, time and late flag to `sent`. Each
+notifier starts with an empty list.
 
 ## Why it is shaped this way
 
-The app has no phone yet. The tests read `sent` to count what a person would
-have seen. Whether the real service can refuse a notification, and what the
-scheduler does then, is not decided.
+The tests need to distinguish a second send from a single late one.
+Keeping the full sequence lets them check the time and count for each
+ID. It cannot show whether a phone displayed the notification.
 
 ## What callers rely on
 
-- `sent` holds every notification in the order it was sent.
+- A second snooze can legitimately produce another send for the same ID.
+  The notifier keeps both.
+- A phone service could refuse a send. The example makes no decision
+  about how to handle a refusal.
 
 ## Relations
 
 - serves behavior:reminder-fires-time-once-even
+- serves behavior:snoozed-reminder-comes-back-once
 
 ## Read against
 
 - src/notify/notifier.js sha256:60d45a62a97c2141
-- behavior:reminder-fires-time-once-even sha256:c1e3e1cc449ad34d
+- behavior:reminder-fires-time-once-even sha256:586bb83321dc3be1
+- behavior:snoozed-reminder-comes-back-once sha256:41044fdcbb4985ab

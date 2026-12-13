@@ -10,16 +10,20 @@ test('comes back once', () => {
   const { queue, notifier, scheduler } = openApp(storeFile());
   setReminder(queue, 'call-anna', NINE);
   scheduler.tick(NINE);
+  assert.deepEqual(sentFor(notifier, 'call-anna').map((n) => n.at), [NINE]);
   const snoozedAt = NINE + 2 * MINUTE;
   assert.equal(snooze(queue, 'call-anna', snoozedAt), true);
-  // The clock runs for an hour, a tick every second minute and one at the ten minutes exactly.
-  const ticks = [];
-  for (let at = snoozedAt; at <= snoozedAt + HOUR; at += 2 * MINUTE) ticks.push(at);
-  for (const at of [...ticks, snoozedAt + 10 * MINUTE].sort((a, b) => a - b)) scheduler.tick(at);
-  const after = sentFor(notifier, 'call-anna').filter((n) => n.at > snoozedAt);
-  // Exactly once more, ten minutes after the snooze, and nothing in the rest of the hour.
-  assert.deepEqual(after.map((n) => n.at - snoozedAt), [10 * MINUTE]);
-  assert.equal(sentFor(notifier, 'call-anna').length, 2);
+  // Derive the boundary from the Behavior, independently of the production delay.
+  const due = snoozedAt + 10 * MINUTE;
+  const sent = () => sentFor(notifier, 'call-anna').map((n) => n.at);
+  for (const elapsed of [0, 2 * MINUTE, 4 * MINUTE, 6 * MINUTE, 8 * MINUTE, 10 * MINUTE - 1]) {
+    scheduler.tick(snoozedAt + elapsed);
+    assert.deepEqual(sent(), [NINE]);
+  }
+  scheduler.tick(due);
+  assert.deepEqual(sent(), [NINE, due]);
+  for (let elapsed = 0; elapsed <= HOUR; elapsed += 2 * MINUTE) scheduler.tick(due + elapsed);
+  assert.deepEqual(sent(), [NINE, due]);
 });
 
 test('leaves other reminders alone', () => {
@@ -29,13 +33,18 @@ test('leaves other reminders alone', () => {
   setReminder(queue, 'pay-rent', NINE + 30 * MINUTE);
   scheduler.tick(NINE);
   const before = { fired: queue.entry('water-plants'), waiting: queue.entry('pay-rent') };
-  snooze(queue, 'call-anna', NINE + MINUTE);
+  assert.equal(snooze(queue, 'call-anna', NINE + MINUTE), true);
   // The reminder that fired in the same minute, and the one still waiting, are as they were.
   assert.deepEqual(queue.entry('water-plants'), before.fired);
   assert.deepEqual(queue.entry('pay-rent'), before.waiting);
   scheduler.tick(NINE + 11 * MINUTE);
   assert.equal(sentFor(notifier, 'water-plants').length, 1);
   assert.equal(sentFor(notifier, 'pay-rent').length, 0);
+  scheduler.tick(NINE + 30 * MINUTE - 1);
+  assert.equal(sentFor(notifier, 'pay-rent').length, 0);
+  scheduler.tick(NINE + 30 * MINUTE);
+  assert.deepEqual(sentFor(notifier, 'water-plants').map((n) => n.at), [NINE]);
+  assert.deepEqual(sentFor(notifier, 'pay-rent').map((n) => n.at), [NINE + 30 * MINUTE]);
 });
 
 test('a snoozed reminder whose todo is completed does not come back', () => {

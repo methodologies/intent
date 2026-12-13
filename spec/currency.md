@@ -1,65 +1,68 @@
 # What a record was read against
 
-Spells out [SPEC.md](SPEC.md) for what keeps the record true: the Read against section of a
-record, its sources and their hashes, the stamp and the drift it shows, and the operations Drift,
-Stamp, Follow, Gaps and Review.
+A record's stamp identifies the sources its author last examined.
+Drift compares the stamp with those sources, Stamp records a reread and
+Follow updates paths after code moves. Gaps identifies missing work.
+Review compares records with a Git base.
 
-Each section says which lines of the model it spells out: `M<n>` is line n of
-[SPEC.md](SPEC.md). A section the model does not imply says so.
+In each citation, `M<n>` is line n of
+[SPEC.md](SPEC.md). Sections with additional rules identify them explicitly.
 
 <a id="read-against"></a>
 
 ## The Read against section
 
-From the model: M59–61, M235–240.
+From the model: M71–73, M311–316.
 
-The Read against section is the stamp: what the record was last read against.
-Only code writes it (see [§stamps](#stamps)). Each nonblank line is `- `, a source, a
-space, `sha256:` and 16 lowercase hexadecimal characters; trailing white space
-is ignored. The source is every character between that `- ` and the line's
-last ` sha256:`, white space included, so a project path that holds spaces is
-read whole; it is a record ID, a Check ID, or a project path. A line that
-breaks this, or names a source an earlier line that was read names, is
-`READ_AGAINST_LINE` and is not read. A heading of
-level 3 to 6 in the section, other than a Check heading, is such a line. A
-Discipline record has no Read against section (`DISCIPLINE_READ_AGAINST`, at
-each Read against heading; its lines are still read), since it reads against
-nothing.
+Intent writes the stamp in a record's Read against section. Ignore
+blank lines and trailing white space. Each remaining line has this form.
+
+```text
+- <source> sha256:<16 lowercase hexadecimal characters>
+```
+
+Read the source from immediately after `- ` to the last ` sha256:`.
+Preserve spaces in that span. Require a record ID, Check ID or project
+path. Report `READ_AGAINST_LINE` and skip a malformed line or a source
+already read. Apply the same rule to headings of levels 3 through 6
+other than Check headings.
+
+A Discipline has no sources. Report `DISCIPLINE_READ_AGAINST` at each
+Read against heading in a Discipline and still read its lines.
 
 <a id="stamps"></a>
 
 ## Stamps
 
-From the model: M235–244.
+From the model: M311–322.
 
-A record's sources are what it is read against. They come from its relations,
-linked or not: a covered file that is gone is a missing source, and an
-`applies` that is `APPLIES_FOLDER` still names its Check. The sources are, in
-this order, each once:
+Use the record's written relations, including unlinked ones. A missing
+covered file remains a source. An `applies` line with `APPLIES_FOLDER`
+still names its Check.
 
-1. for a file Description, its place;
-2. the target of each `covers` relation, in the order of the lines;
-3. the target of each other relation, in the order of the lines: a record ID
-   for `serves`, `follows`, `keeps`, `bounded by`, `bounds` and `practice`,
-   and a Check ID for `applies`.
+Collect sources in this order. Keep the first occurrence of each.
 
-`bounds the whole product` names no source. A source's current hash is:
+1. For a file Description, take its placement path.
+2. Take `covers` targets in line order.
+3. Take the remaining targets in line order. Use the record ID for
+   `serves`, `follows`, `keeps`, `bounded by`, `bounds` and `practice`.
+   Use the Check ID for `applies` and `selects`. Skip `bounds the whole
+   product` because it names no source.
 
-- **a code file**: `short` of the file's exact bytes, or none when no regular
-  file is there;
-- **a record ID**: the record's meaning hash, or none when no record is known
-  by that ID;
-- **a Check ID**: the Check's hash ([checks.md §hash](checks.md#hash)), or none when no Check by that
-  ID is read.
+| Source | Current hash | No current hash when |
+| --- | --- | --- |
+| Code file | `short` of its exact bytes | No regular file occupies the path |
+| Record ID | Meaning hash | The record is unknown |
+| Check ID | [Check hash](checks.md#hash) | The reader could not read that Check |
 
-**The meaning hash** of a record covers what it says, apart from its Checks,
-relations and stamp, so that editing a Check is never taken for changing what
-the record means:
+**Meaning hash.** Keep the text of the record separate from the Checks,
+relations and stamp. An edit confined to a Check leaves the meaning hash
+unchanged.
 
 1. Take the record's lines from line 4 to the end.
 2. Remove the lines of every Check block, from its heading to the line before
-   the next heading of any level, including blocks whose Check is not read;
-   and the lines of every Relations and Read against section, from its heading
+   the next heading of any level, including blocks whose Check is unread.
+   Remove each Relations and Read against section from its heading
    to the line before the next level-2 heading or the end.
 3. Remove white space from the end of each line.
 4. Remove blank lines at the start and the end, and replace each run of two or
@@ -68,53 +71,49 @@ the record means:
 
 The meaning hash is `short` of that text.
 
-**A stamp line** is `- <source> sha256:<current hash>`. Writing a stamp
-replaces the record's Read against section, or adds one, so that the file is:
+**Writing the stamp.** Require a current hash for every source. Keep
+all lines before the first Read against heading, however spelled, or
+the entire record when the section is absent. Remove trailing blank
+lines. Append a blank line, `## Read against`, another blank line and
+one `- <source> sha256:<current hash>` per source in order. Use LF
+between lines and after the last. Skip the write if the bytes already
+match.
 
-1. its lines before the heading of its Read against section, however that
-   heading is written (all its lines when it has none), with blank lines at
-   their end removed;
-2. one empty line;
-3. `## Read against`;
-4. one empty line;
-5. one stamp line for each source, in the order of the sources;
+**Drift.** A record without a Read against section is `never stamped`
+if it has sources. With neither a section nor sources, omit it from
+the comparison. The presence of a section, even an empty one, counts
+as a stamp.
 
-joined with LF and ending with an LF. When the result equals the file's bytes,
-the file is not written. A stamp is written only when every source has a
-current hash; the operations refuse otherwise.
+For a stamped record, visit current sources in order. Report the first
+applicable difference per source.
 
-**Drift.** Comparing a record's sources with its Read against section gives,
-in this order:
+| Difference | Code file | Record | Check |
+| --- | --- | --- | --- |
+| No stamp line | `not in its stamp` | `not in its stamp` | `not in its stamp` |
+| No current hash | `missing` | `no longer exists` | `no longer exists` |
+| Different hash | `changed` | `its meaning changed` | `the Check changed` |
 
-- for each source in order: `not in its stamp` when no stamp line names it;
-  `missing` (a code file) or `no longer exists` (a record or Check) when it has
-  no current hash; `changed` (a code file), `its meaning changed` (a record) or
-  `the Check changed` (a Check) when its current hash differs from the stamped
-  one;
-- for each stamp line, in order, that names no current source: `stamped but no
-  longer a source`.
-
-A record with sources and no Read against section was never stamped. A record
-with no sources and no Read against section has nothing to be read against. A
-record with a Read against section, whatever it holds, was stamped, and its
-drift is the list above, which may be empty.
+Then visit stamp lines in order. For each source absent from the
+current list report `stamped but no longer a source`. No differences
+means the record's sources are unchanged.
 
 <a id="drift-and-stamp"></a>
 
 ## Drift and Stamp
 
-From the model: M242–244.
+From the model: M318–322.
 
-Drift has two commands: `drift` reads what changed, and `stamp` records a
-reread.
+Run `drift` to find records that need attention. After a full reread,
+`stamp` records the sources the author compared. Neither operation can
+verify the reread.
 
 <a id="drift"></a>
 
 ### Drift
 
-From the model: M187, M242.
+From the model: M253, M318.
 
-**Takes** zero or more record IDs. With none, every known record.
+Drift accepts zero or more record IDs. With none, compare all known records.
 
 **Returns**, in this order:
 
@@ -130,52 +129,56 @@ From the model: M187, M242.
    Check ID, with the record that holds it; `Could not read:`; and `Not
    checked:` `whether the reread a stamp records happened`.
 
-Records with nothing to be read against are not listed. **Writes** nothing but
-the index. **Refuses** with `NO_PROJECT`, and `ARGS` for an argument that is not
-a record ID or a Check ID in form. **On broken intent** drift is computed from
-what is read: a source record with errors has the meaning hash of what was
-read, and a source whose file is not a record has no current hash. It reads no
-change from git: it compares the files as they are with the stamps.
+**Limits and refusals.** Drift compares current files with stamps
+without consulting Git history. It writes only the index. A damaged
+but known source record contributes the meaning hash of the parts read.
+An unknown record supplies no hash. Refuse with `NO_PROJECT` or `ARGS`
+for an argument shaped as neither a record ID nor a Check ID.
 
 <a id="stamp"></a>
 
 ### Stamp
 
-From the model: M188, M243–244.
+From the model: M254, M319–320.
 
-**Takes** one or more record IDs.
+Stamp requires a project (`NO_PROJECT`) and at least one record ID
+(`ARGS`). Check every ID before writing. For each invalid ID give the
+first applicable refusal below. Any refusal prevents all stamp writes.
 
-**Refuses**, writing nothing, when any ID fails one of these, checked in this
-order, and names every ID that fails and the first rule it fails: it is not a
-Check ID, since a stamp is a record's (`STAMP_NOT_RECORD`); it is a record ID
-in form (`ARGS`); it names a known record (`ID_UNKNOWN`); the record is not a
-Discipline, whose copy stays as released (`STAMP_DISCIPLINE`); it has sources
-(`STAMP_NO_SOURCES`); every source has a current hash (`STAMP_SOURCE_MISSING`,
-naming the source: a stamp may not claim a read of what is not there); and its
-file has at most one Read against section, and that one is its last
-(`STAMP_SECTION`).
+| Condition | Code |
+| --- | --- |
+| The ID names a Check by form. | `STAMP_NOT_RECORD` |
+| The argument has no record ID form. | `ARGS` |
+| The record is unknown. | `ID_UNKNOWN` |
+| The record is an adopted Discipline. | `STAMP_DISCIPLINE` |
+| The record has no sources. | `STAMP_NO_SOURCES` |
+| A source has no current hash. Name each missing source. | `STAMP_SOURCE_MISSING` |
+| The record has multiple Read against sections or one followed by another section. | `STAMP_SECTION` |
 
-**Writes** each record's stamp, as [§stamps](#stamps) says, each record once.
+**Writes.** [Stamp each record](#stamps) once. Use the sources its
+relations supply even if the body has other errors. Stamp reads no
+change from Git.
 
-**On broken intent** a record whose body has errors is stamped like any other
-when its Read against section can be rewritten; its sources are what its
-relation lines give. **Refuses** also with `NO_PROJECT`. It reads no change.
+**Response.** For each write, print `Wrote <file>, section Read against:`
+and indent its stamp lines by two spaces. Otherwise print `<file>
+unchanged: its stamp already matches its sources.` End with the following
+reminder.
 
-**Returns** for each record `Wrote <file>, section Read against:` and its
-stamp lines indented two spaces, or `<file> unchanged: its stamp already
-matches its sources.`; then `This records that each record was reread against
-its sources as they are now. Nothing checks the reread: stamp only a record
-you reread in full.`
+```text
+This records that each record was reread against its sources as they are now. Nothing checks the reread: stamp only a record you reread in full.
+```
 
 <a id="follow"></a>
 
 ## Follow
 
-From the model: M189, M246–247.
+From the model: M255, M324–325.
 
-**Takes** nothing. It needs git: without a working tree it is refused with
-`CHANGE_NO_GIT`, and in a repository that ignores the project with
-`CHANGE_IGNORED`.
+Follow takes no arguments. Require a Git working tree (`CHANGE_NO_GIT`)
+that allows the project (`CHANGE_IGNORED`). When there are moves to
+investigate and Git fails to
+list untracked paths or to compare against an existing HEAD, refuse with
+`CHANGE_READ` before moving anything.
 
 **What it follows.** The missing paths are each place of a file Description
 that is not a regular file, each `covers` target that is not one, and each
@@ -190,23 +193,50 @@ path `P`, the new path is found by the first of these that gives one:
    `P`, `git diff -M --name-status --relative C^ C` reports `P` renamed to `Q`;
    when `Q` is missing too, this is repeated from `Q`, at most 10 times.
 
-A missing folder `F` moved to `G` when every file that was under `F` at HEAD,
-or in the commit that removed the last of them, moved by these rules to the
-same path relative to one folder `G`.
+A missing folder `F` moved to `G` when every file under `F` at HEAD moved by
+these rules to the same path relative to one folder `G`. When no file remains
+under `F` at HEAD, use the files under `F` just before the commit that removed
+the last of them.
 
-A move is resolved when exactly one new path is found, it exists, it is
-outside `intent/`, and no Description is placed there. Otherwise it is not
-resolved, with its reason: no rename found; split or copied into several
-paths; merged, when two missing paths move to one; or the new place already
-holds a Description, named.
+Follow compares [project paths](project.md#paths) exactly. The file
+`[id]/plain.js` has its own history even if `i/plain.js` changed more
+recently. In a folder listing, `café.js` has the same name as in the
+rename, whatever quoting Git uses to display it.
 
-**Writes**, for each resolved move: the Description's file renamed to the
-Description path of `Q`, creating folders and removing folders under
-`intent/description/` that the move leaves empty; each `covers P` line, in any
-Description, rewritten to `covers Q`; and each Read against line whose source
-is `P` rewritten to name `Q` with the hash it had, so that Drift reports a
-change only when the code changed as it moved. Every other byte of each file
-stays as it was, and every ID stays the same.
+**Which moves resolve.** Check the whole set before the first write. Give
+one reason for each missing path that cannot move.
+
+1. If the same missing path stands for both a file and a folder, leave
+   both unresolved and report the path once. Otherwise a file needs one
+   new project path naming a regular file. A folder needs
+   one new folder, which may be the project root. Report no rename, a split
+   or copy to several paths, or a merge of several paths into one. Exclude
+   `intent/` and its contents. If a Description already occupies the new
+   place, name it.
+2. Every rewritten [`covers` line](relations.md#relations-section) must read
+   back with exactly the new target. Interior spaces in a name survive. A
+   leading or trailing space on the whole path does not.
+3. A placed Description needs a [readable destination](records.md#descriptions).
+   A file renamed to `README` cannot take its own Description there. If the
+   file is only covered, its `covers` and stamp lines can follow the rename.
+   If it has its own Description too, leave all three in place.
+4. Among the remaining proposals, if two need the same Description file,
+   or one needs a file where another needs a folder, neither resolves.
+   This includes names the file system treats as the same entry, even
+   when their spelling differs.
+   For example, files moved to `x` and `x.md/y` would need
+   `intent/description/x.md` as both file and folder. Sharing a folder is fine.
+
+An unresolved move leaves its placement, covered path and stamp source
+unchanged. Apply the other moves, including those affecting the same record.
+
+**Writes.** For a resolved move from `P` to `Q`, move any placed
+Description to the corresponding path for `Q`. Create the folders it
+needs and remove folders the move leaves empty under
+`intent/description/`. Rewrite each `covers P` in any Description as
+`covers Q`. Change every Read against source `P` to `Q` and keep its
+hash. This lets Drift detect an edit that accompanied the move.
+Preserve every other byte and every ID.
 
 **Returns**, in this order:
 
@@ -223,21 +253,18 @@ stays as it was, and every ID stays the same.
    its ID, so every relation that names it still holds. Code that moves is
    often edited too: run intent drift next.`
 
-**The outcome** is findings when a move could not be resolved, and an answer
-otherwise. **Refuses** also with `NO_PROJECT`, and `ARGS` for any argument.
-**On broken intent** it moves a Description's file whatever errors its body
-has; a file that is not a record has no place and is not moved. Its moves
-come from git as above, not from a change since a base.
+**Outcome.** Give findings for any unresolved move and an answer
+otherwise. `NO_PROJECT` and `ARGS` still apply. Move a placed Description
+even when its body has errors. Leave a file with no known record in
+place. Follow uses the Git history above independently of a change base.
 
 <a id="gaps"></a>
 
 ## Gaps
 
-From the model: M186.
+From the model: M252.
 
-**Takes** nothing.
-
-**Returns**, in this order:
+Gaps takes no arguments. List each group in full, in this order.
 
 1. `<u> code files nobody explains, <p> Behaviors and Assurances with no
    Check, <k> Checks nothing applies, <d> Descriptions with no relation.`,
@@ -263,45 +290,49 @@ From the model: M186.
    Description applies it>  intent read <check id>`. Judgment Checks are
    applied by judgment and are not listed.
 5. `Descriptions that relate to nothing:` each Description with no edge from
-   it (see [relations.md §model-edges](relations.md#model-edges)): no linked `serves`, `follows`, `keeps` or
-   `applies` relation, by ID, as `<id>  <title>  intent read <id>`.
+   it (see [relations.md §model-edges](relations.md#model-edges)): no linked `serves`, `follows`, `keeps`,
+   `selects` or `applies` relation, by ID, as `<id>  <title>  intent read <id>`.
 6. An empty line and the line `This is work nobody has done. Decide with the
    person what comes first, and never invent a relation or a Check to empty a
    list.`
 7. The closing limits, with `Not listed:` `whether existing intent is right;
    intent drift lists what changed under each record`.
 
-Each list prints whole. **Writes** nothing but the index. **Refuses** with
-`NO_PROJECT`, and `ARGS` for any argument. **On broken intent** it lists from
-what is read, with `Could not read:` for every error. It reads no change.
+Gaps reads no change and writes only the index. It reports what it can
+read, listing errors under `Could not read:`. Refuse with `NO_PROJECT`
+or `ARGS` for any argument.
 
 <a id="review"></a>
 
 ## Review
 
-From the model: M173, M185.
+From the model: M145–150, M219–224, M235–239, M251.
 
-**Takes** `--base REV`. Without it, the base is where the change starts (see
-The change).
+**Base.** Use `--base REV` when given. Otherwise follow the
+[change rules](relations.md#change).
 
-**Reads** intent at the base from git. With `<prefix>` the line that
-`git -C <root> rev-parse --show-prefix` prints (empty when the project root is
-the top of its repository), the files at the base are the entries that
-`git -C <root> ls-tree -r -z --full-tree <base> -- <prefix>` lists, with `.`
-for `<prefix>` when it is empty, leaving out those of mode `120000` (symbolic
-links) and `160000` (submodules): every file of the project at the base, not
-only those in `intent/`, since an `applies` is in force at the base when its
-test name occurs in its test file as that file was at the base. Each file has
-the project path `<path>`, the name listed without `<prefix>`, and the folders
-at the base are those above a file. The record files at the base are the
-files under a layer folder whose names end in `.md` and that have no
-component below `intent/` beginning with `.`. Each file it reads is read with
-`git -C <root> show <base>:<prefix><path>`, under the reading rules of
-these contracts, without the rules that look at the working tree or at entries that
-are not records: `DESCRIPTION_PLACE`, `DESCRIPTION_CODE_MISSING`,
-`COVERS_MISSING`, `APPLIES_TEST_MISSING`, `CODE_ROOT_MISSING`, the rules of the
-adopted copy, `FILE_UNEXPECTED`, `FILE_SYMLINK` and `CODE_NAMES_ID`. It
-compares that with intent in the working tree, record by record, by ID.
+**Scope.** Take `<prefix>` exactly as
+`git -C <root> rev-parse --show-prefix` prints it, removing only the final LF.
+At the top of the repository it is empty. In a nested project, a leading
+space or colon belongs to the folder name. Review lists the entries with
+`git -C <root> --literal-pathspecs ls-tree -r -z --full-tree <base> -- <prefix>`,
+using `.` for the empty prefix and leaving out modes `120000` (symbolic links)
+and `160000` (submodules). List the entire project because `applies` depends on both the
+Check's declared method and the test file at the base.
+
+**Reading the base.** Strip `<prefix>` from the listed name to get
+`<path>`. Infer folders from file paths. Under each layer folder, read
+`.md` files with no component starting with `.` below `intent/`.
+Fetch each needed file with `git -C <root> show <base>:<prefix><path>`
+and reuse its bytes throughout the comparison.
+
+Apply the record rules at the base. Skip the adopted-copy checks and
+the rules for `DESCRIPTION_PLACE`, `DESCRIPTION_CODE_MISSING`,
+`COVERS_MISSING`, `APPLIES_TEST_MISSING`, `CODE_ROOT_MISSING`,
+`FILE_UNEXPECTED`, `FILE_SYMLINK` and `CODE_NAMES_ID`. Compare with
+working-tree records by ID. Refuse with `CHANGE_READ` if the prefix,
+listing or any required file cannot be read. A failed read cannot
+establish a removal.
 
 **Returns**, in this order:
 
@@ -315,38 +346,48 @@ compares that with intent in the working tree, record by record, by ID.
    file at the base, and `related from:` the records known now that would
    have an edge to it were it there, by ID: each record with a relation, other
    than `bounds`, whose target is its ID and whose verb names its layer, or,
-   for `applies` outside a folder Description, a Check it held at the base;
+   for `applies` outside a folder Description or `selects` in one, a Check
+   it held at the base;
    and each Behavior named by one of its own `bounds` relations at the base.
-5. `Changed:` each record known at both whose file differs, by ID: its line,
-   then each of these that applies, one per line: `moved from <file at the
-   base>`; `title:` old and new; `summary:` old and new; for each prose
-   section, by name (the lead section is `(before the first section)`),
-   `section "<name>": added`, `removed` or `changed`, followed for a change by
-   the section's lines that were removed, each as `- <line>`, and added, each
-   as `+ <line>`, as a line diff; for each Check, by slug, `Check <slug>:
-   added`, `removed`, or `changed` with each field that changed, as `<field>:
-   <old> -> <new>`, an empty one written `(none)`;
-   `relation added: <line>` and `relation removed: <line>`; `stamp
-   rewritten` when its Read against section changed. Then what it affects:
-   `read against it:` the records whose stamp names it or one of its changed
-   or removed Checks, when its meaning or a Check changed; `related from:` the
-   records with an edge to it; and, for a changed or removed Check, `applied
-   by:` the Descriptions whose `applies` on it was in force at the base or is
-   now.
-6. `Dangling references:` every `RELATION_TARGET_MISSING` and
-   `APPLIES_CHECK_MISSING` in the working tree.
-7. `For a judge of each new or changed Check's strength:` `intent read <check
-   id>` for each, leaving out every Check of a Discipline (a record whose ID's
-   layer is `discipline`): a Discipline comes from a Pack as released, and the
-   project neither wrote it nor may change it, so adopting or updating a Pack
-   is shown under `Project file:` and record by record, and asks no judge of
-   its Checks.
+5. `Changed:` for records known on both sides whose file differs, in
+   ID order. Print the record line, then the applicable details below,
+   each on its own line.
+   - `moved from <file at the base>`, `title:` and `summary:`, with old
+     and new values for the latter two.
+   - For each prose section by name, print `section "<name>": added`,
+     `removed` or `changed`. Name the lead `(before the first section)`.
+     For a change, follow with a line diff using `- <line>` and `+ <line>`.
+   - For each Check by slug, print `Check <slug>: added`, `removed` or
+     `changed`. Show changed fields as `<field>: <old> -> <new>`.
+     Represent an empty value by `(none)`.
+   - Show `relation added: <line>`, `relation removed: <line>` and
+     `stamp rewritten` for a changed Read against section.
+   - Print `reconsider` for each unchanged Check whose record title,
+     summary or protected section's prose changed, or which moved
+     between sections. Ignore blank lines and trailing white space for
+     this comparison. Name the Check and section. For a move, name both
+     sections, using section numbers for repeated headings as in the
+     [report basis](reports.md#basis). Include these Checks in the affected
+     records and strength review below. The prompt asserts no change to
+     their fields or hashes.
+   - Under `read against it:` show the records whose stamps name this
+     record or one of its changed or removed Checks when the meaning or
+     a Check changed. Under `related from:` show records with an edge to
+     it. For each changed or removed Check, show the Descriptions whose
+     `applies` was in force at the base or is in force now. Use the label
+     `applied by:`.
+6. `Dangling references:` every `RELATION_TARGET_MISSING`,
+   `APPLIES_CHECK_MISSING` and `SELECTS_CHECK_MISSING` in the working tree.
+7. `For a judge of each new or changed Check's strength:` followed by
+   `intent read <check id>` for each eligible Check. Exclude Check IDs
+   in the `discipline` layer. Review reports Pack updates under
+   `Project file:` and by record. Pack authors own those Checks.
 8. An empty line and the line `Put this before the person who judges what
    the changes mean. Nothing here says that a change is right, and nothing
    records who judged it.`
 9. The closing limits, and `Not judged:` `what each change means, and whether
    it is right: that is the person's to judge`.
 
-**Writes** nothing but the index. **Refuses** with `NO_PROJECT`, `ARGS`, and
-the codes of The change. **On broken intent** it compares what is read on
-each side, and lists under `Could not read:` the errors of both.
+Review writes only the index. It can refuse with `NO_PROJECT`, `ARGS`
+or a refusal from the change rules. Compare the readable parts of each
+side and list both sides' errors under `Could not read:`.

@@ -1,27 +1,39 @@
 # What a project keeps
 
-The records of a project's intent: what the folder holds, what each of the
-five layers says, and how the records connect. The examples come from one
-small product: a todo app in which a person sets reminders on their todos, and
-a scheduler fires each reminder as a notification on their phone. Every record
-shown is a file of [examples/reminders](../../examples/reminders/README.md).
-The exact forms are in [records.md](../../spec/records.md) and
-[relations.md](../../spec/relations.md); where this page and a contract
-differ, the contract holds.
+In [Reminders](../../examples/reminders/README.md), the code stores
+a ten-minute delay. The project's records explain when the clock
+starts, what should happen to the other reminders and how to handle
+a reminder that comes due while the app is closed.
 
-```text
-intent/
-  intent.json                 the project: its name, where its code is, the Packs it adopted
-  behavior/                   what the software does for the people who use it
-  assurance/                  how well and how safely it must do it
-  blueprint/                  what was agreed about the design
-  description/<code mirror>/  how each piece of code works, placed where that code lives
-  discipline/<pack>/          how to build well, as released in Packs
-```
+Each record is a Markdown file under `intent/`. The five layers separate
+things that change for different reasons. A product decision can set
+the delay. A refactor can move the constant. A change to the way the
+team handles errors can affect every project that follows that practice.
 
-Every record is a Markdown file that a person can read and grep can search.
-It has a title that states its point, a summary, prose sections, the Checks
-that protect what it says, and the records it relates to.
+| In `intent/` | What belongs there |
+| --- | --- |
+| `intent.json` | The project's name, code roots, adopted Packs and where they apply |
+| `behavior/` | What someone obtains from the software and under which conditions |
+| `assurance/` | How well and how safely the software must do it, with the limits of that promise |
+| `blueprint/` | Agreements about structure, the reasons for them and their costs |
+| `description/` | How units of code work today, placed at the mirror of their paths |
+| `discipline/<pack>/` | Practices copied from a Pack as released |
+
+A [record's header](../../spec/records.md#header) is a JSON object
+between two lines of three dashes. It holds only the record's ID.
+The title states the point, the summary gives the short answer and
+the sections supply the detail. A [Check](checks.md) can sit in any
+prose section that supplies its meaning. The records below come from
+the example, with any final `Read against` stamps left out.
+
+## Behavior
+
+A Behavior states the outcome from the side of the person or system
+receiving it. Imagine the person lets the first alert ring for two
+minutes before tapping Snooze. Should they get eight more minutes or
+ten? The **Outcome** section settles that question. **Edge cases**
+says what happens to the other reminders and leaves open what the
+person sees on a second phone.
 
 ```markdown
 ---
@@ -29,33 +41,36 @@ that protect what it says, and the records it relates to.
 ---
 # A snoozed reminder comes back once, ten minutes later
 
-A person who snoozes a reminder is notified of it again ten minutes later, on
-the same phone, and only once.
+Tap Snooze and the reminder returns once on the same phone, ten minutes
+from the tap.
 
 ## Outcome
 
-Snoozing dismisses the notification and schedules it again for ten minutes
-after the moment of snoozing. The second notification can itself be snoozed.
-If the app is closed when the ten minutes end, the notification arrives when
-the app next starts, marked as late.
+Tapping Snooze dismisses the notification. The phone shows the reminder
+once more, ten minutes after the tap. The person can snooze it again.
+If the app is closed when the ten minutes end, the reminder returns
+when the app next starts, marked as late.
 
 ### Check once-after-ten-minutes
 
-**Claim.** A snoozed reminder notifies exactly once more, ten minutes after
-the snooze.
+**Claim.** With the app running and the todo still open, one snooze
+brings that reminder back once, ten minutes from the tap.
 
-**Holds when.** One notification for that reminder arrives between ten minutes
-and ten minutes five seconds after the snooze, and none follows in the next
-hour. The count, one, comes from this record.
+**Holds when.** After the first alert at 09:00 and a tap at 09:02, the
+next alert for this reminder comes at 09:12. Outcome starts the ten
+minutes at the tap. No further alert follows during the observation.
 
-**Fails when.** It comes back twice, once from the snooze timer and once from
-the original schedule. It never comes back, because snoozing deleted it. It
-comes back at once. Or it comes back on every phone the person is signed in on.
+**Fails when.** The alert comes early, arrives late, never returns or
+returns again without a second tap. Counting from 09:00 would give 09:10.
 
-**Evidence.** A test that fires a reminder, snoozes it, advances the clock by
-an hour, and counts the notifications for that reminder with their times.
+**Evidence.** With no further tap, record notifications by reminder
+from the first alert. Advance the app clock to one millisecond before
+the due time, then to the due time. Compare the count at each step.
+Keep observing for an hour after the return to catch another send.
 
-**Limits.** Says nothing about a snooze taken while the phone is offline.
+**Limits.** The test observes the app clock and notifier. It leaves
+later repeats, display time on a phone, a closed app, another snooze
+and a second phone unexamined.
 
 **Applied by.** test
 
@@ -64,18 +79,26 @@ an hour, and counts the notifications for that reminder with their times.
 - Snoozing one reminder leaves every other reminder as it was.
 - A reminder whose todo is completed during the ten minutes does not come
   back.
-- Decided: a snooze is always ten minutes; there is no setting.
-- Not decided: what a person signed in on two phones sees on the second.
+- The delay is fixed at ten minutes. There is no setting.
+- The team has yet to decide what a person signed in on two phones
+  should see on the second phone.
 
 ### Check others-untouched
 
 **Claim.** Snoozing one reminder changes no other reminder.
 
-**Fails when.** Another reminder of the same person is delayed, dismissed or
-fired by the snooze, as when the snooze reschedules everything that is due.
+**Holds when.** The other reminders keep their own due times and
+delivery state. The one that already fired stays quiet. The one still
+waiting fires once at its original time.
 
-**Evidence.** A test with two reminders due in the same minute, which snoozes
-one and reads the time and the state of the other.
+**Fails when.** A different reminder is delayed, dismissed or sent again,
+as when the snooze reschedules every reminder.
+
+**Evidence.** Let A and B fire together and leave C due later. Record B
+and C before snoozing A and compare them immediately afterwards. Count
+each one's notifications separately through C's original due time.
+
+**Limits.** This leaves the timing of A's return to the Check in Outcome.
 
 **Applied by.** test
 
@@ -84,64 +107,27 @@ one and reads the time and the state of the other.
 - bounded by assurance:no-reminder-shown-set-ever-lost
 ```
 
-Intent refers to the code, and the code never refers to Intent. A Description
-sits at the mirror of the code it explains: `intent/description/src/reminders/snooze.js.md`
-explains `src/reminders/snooze.js`. A test is tied to the Check it decides in
-the Description of the test's own file. No source file, test or comment
-carries an Intent ID. The code holds no annotations to keep in step, and the
-intent can be read, searched and moved without touching it.
+The two Checks ask independent questions. At 09:12 the snoozed reminder
+could return exactly on time while another reminder is still delayed.
+The first Check examines the return with the app running. The outcome
+also covers a closed app. That part of the promise stands even where
+this test leaves off.
 
-Beside the records Intent keeps two things that git ignores: an index built
-from the records, which only makes reading fast, and the reports agents leave
-after applying Checks. Delete either and nothing in the intent changes.
+## Assurance
 
-## The five layers
-
-Each layer holds one kind of meaning, with its own owner and its own pace of
-change. Behaviors say what the software does. Assurances say how well and how
-safely it must do it. Blueprints hold the design. Descriptions explain the
-code. Disciplines hold the practice.
-
-| Layer | Says | The question it answers | Changes when |
-| --- | --- | --- | --- |
-| Behavior | what the software does for someone | What does someone obtain, and under what conditions? | the product changes |
-| Assurance | a quality the software must have while doing it | How well, how safely, and within what limits? | a target, a risk or a rule changes |
-| Blueprint | a design agreement and its cost | What structure must the code keep, and why? | the design is reconsidered |
-| Description | how a unit of code works now | How does this code turn inputs into outcomes, and what relies on it? | the code changes |
-| Discipline | a practice for building well | How is work of this kind done well? | the practice improves, on its own schedule |
-
-### Behavior
-
-A Behavior states one outcome that a person or a system obtains from the
-software, under the conditions it names. It is written from the receiving
-side. "Add a snooze endpoint" names work, and is finished when the endpoint
-exists. "A snoozed reminder comes back once, ten minutes later" names what
-someone gets, and is finished only when they get it.
-
-A Behavior says who the outcome is for and when it applies; what they obtain
-and how it would be recognised from outside the code; what must not happen
-alongside it; and what a person has decided about it. What nobody has decided
-is written down as open. The record above does all five in a dozen lines.
-
-It leaves three things to other layers: how the code produces the outcome, how
-well and how safely it must be produced, and the structure chosen to deliver
-it. An agent reading a Behavior learns what its change must still produce and
-which edges it must not cross, and nothing about how to build it.
-
-### Assurance
-
-A Behavior says what the software does. An Assurance says how well and how
-safely it must do it: its performance, reliability, security, privacy,
-accessibility, compatibility, and the rules it must comply with. Working
-features do not meet these by themselves. A request can return the right
-answer while showing one person's todo to another, losing a change the person
-was told was saved, or arriving too late to be of use.
+Suppose the app confirms a reminder and is killed a moment later.
+A person relying on the confirmation needs to know what survives.
+An Assurance identifies the quality at risk, the conditions it must
+hold under and the limits of the promise. This one concerns reliability.
 
 ```markdown
+---
+{"id":"assurance:no-reminder-shown-set-ever-lost"}
+---
 # No reminder shown as set is ever lost
 
-Once the app has shown a reminder as set, that reminder fires, however the app
-stops, restarts or updates in between.
+When the app confirms a reminder, stopping, restarting or updating the
+app must not lose it. The reminder still fires if it remains set.
 
 ## Holds under
 
@@ -149,76 +135,125 @@ stops, restarts or updates in between.
 - The phone restarts, or the app is updated to a new version.
 - The disk is full when a later reminder is being saved.
 
+### Check kept-through-crash
+
+**Claim.** If the app is killed immediately after confirming a reminder,
+that reminder fires when the app restarts after its due time.
+
+**Holds when.** The caller saw the reminder confirmed. After restart,
+the notifier receives at least one send for that same reminder. The
+confirmation is what commits the app to delivery.
+
+**Fails when.** The caller saw success but a pending write died with the
+process, or startup ignores the overdue reminder.
+
+**Evidence.** Set an identified reminder in a separate process. At
+confirmation stop it without running shutdown handlers or waiting for
+more writes. Open the same store after the due time in a different
+process and observe sends for the confirmed ID.
+
+**Limits.** This interruption leaves duplicates, phone restarts, loss of
+power, updates and a later full disk unexamined.
+
+**Applied by.** test
+
 ## Limits
 
-- A reminder may fire late. It never fails to fire.
-- It does not hold if the person clears the app's data or removes the app.
-- It does not apply before the app has shown the reminder as set.
+- A late notification establishes survival. The Behaviors set the timing
+  and count.
+- This promise starts at confirmation and covers reminders that remain
+  set. Completing the todo cancels the reminder.
+- Clearing the app's data or removing the app ends the promise.
 ```
 
-An Assurance names the quality required and what it protects, the conditions
-it must hold under, and its limits: what counts as a breach, what lesser
-outcome is tolerated, and where the Assurance stops. "Reminders are
-reliable" names no failure and so requires nothing. The record above can be
-broken, and it says where to look for the break: in the moment between showing
-a reminder as set and storing it.
+Confirmation gives the test a specific moment to interrupt the app.
+A normal shutdown could let a delayed write finish. An app update and
+a full disk need different evidence. For a quality expressed as a
+number, the record also needs to say where to measure it, under what
+load, over which cases and how many misses are allowed.
 
-Some Assurances carry a number, and then the number carries its meaning with
-it. "Reminders fire within five seconds of their time" says where the five
-seconds are measured, over which reminders, under what load, and how many may
-miss. Others need no number. "No reminder is ever lost" is exact as it stands.
+Read an Assurance alongside the Behaviors it bounds. A late reminder
+can satisfy this promise of survival and still miss the time promised
+in a Behavior. An Assurance can also bound the whole product. That puts
+it in front of every agent with a change to make.
 
-An Assurance applies to the Behaviors it names, or to the whole product. One
-that applies to the whole product reaches every change, so a project keeps
-those few and short.
+## Blueprint
 
-### Blueprint
-
-A Blueprint records an agreement about structure: what the code must keep,
-what that serves, what was rejected, and what it costs. Software can break a
-Blueprint while every feature still works. Every reminder can go on firing
-while a second component has quietly started firing them too.
+Suppose a sync job sends a reminder directly. The person might get
+exactly one alert today. The next time the scheduler wakes up, how will
+it know that the job already sent it? The Blueprint records why the
+project gave one component responsibility for that decision.
 
 ```markdown
+---
+{"id":"blueprint:only-scheduler-fires-reminders"}
+---
 # Only the scheduler fires reminders
 
-Every notification for a reminder is sent by the scheduler, from one queue.
-No screen, sync job or import sends one itself.
+Only the scheduler sends reminder notifications. Every send starts
+with a due entry in the same queue.
 
 ## Decision
 
-Anything that wants a reminder fired adds an entry to the scheduler's queue.
-The scheduler alone takes due entries and sends notifications.
+Screens, sync jobs and imports request a reminder by adding it to the
+queue. The scheduler alone takes due entries and sends notifications.
+Snooze replaces the queue entry and leaves delivery to the scheduler.
+
+### Check no-second-sender
+
+**Claim.** Only the scheduler sends reminder notifications, each for
+the due entry it takes from the one queue.
+
+**Holds when.** Every send is the scheduler acting on that reminder's
+due entry, as Decision requires.
+
+**Fails when.** A path bypasses the queue, sends for a different entry
+or lets a screen send, even on a scheduler callback. A helper placed
+next to the scheduler could still let an import send immediately.
+
+**Evidence.** Trace every send through its callers, wrappers, callbacks
+and recovery paths to the decision to send. Match the reminder sent to
+the entry taken. Trace new callers forward too. A new import may reach an
+old helper in a way it was never used before.
+
+**Limits.** A single sender can still send twice or too late. The
+Behavior Checks examine delivery.
+
+**Applied by.** judgment
 
 ## Why
 
-"Once" is kept in one place. Two senders would each need to know what the
-other had already sent.
+With one sender the scheduler can prevent repeats by keeping one record
+of delivery. Two senders would need to agree on what each had sent.
 
 ## Rejected
 
-Each screen firing its own reminders when it is open: a reminder fired by the
-list screen and again by the scheduler after a restart.
+Letting each open screen send its own reminders allowed the list screen
+to send one and the scheduler to send it again after restart.
 
 ## Cost accepted
 
 Every reminder waits on one scheduler. When it is slow, all reminders are late
 together.
+
+## Relations
+
+- serves behavior:reminder-fires-time-once-even
+- serves behavior:snoozed-reminder-comes-back-once
 ```
 
-"We use a queue" gives an agent nothing to keep. This record tells it what it
-may not route around, and why the easier structure was turned down. Where
-nobody recorded what was rejected or what cost was accepted, the Blueprint
-says that it was not recorded. A reason made up afterwards would be taken as
-the reason.
+The cost matters when another sender starts to look attractive. A slow
+scheduler delays everyone. The project accepted that cost to keep the
+decision in one place. Where a reason, rejected alternative or cost was
+never recorded, say so. A plausible reconstruction could mislead whoever
+next revisits the design.
 
-### Description
+## Description
 
-A Description explains how a unit of code works now: what it is responsible
-for, how inputs become outcomes, what its callers rely on, how it fails, and
-why it is shaped the way it is, where that is known. It is written from the
-code as read, and it reports what the code does, whether or not that is what
-was meant.
+A Description reports what the code does today, including any gap
+between that and what people meant. It explains how inputs become
+outcomes, what callers rely on, how the code can fail and what is known
+of the reasons behind its shape.
 
 ```markdown
 ---
@@ -226,28 +261,27 @@ was meant.
 ---
 # How snoozing reschedules a reminder
 
-`snooze.js` turns a snooze into one new entry in the scheduler's queue, due ten
-minutes later, in place of the old one.
+`snooze.js` replaces the reminder's queue entry with one due ten
+minutes after the tap. The scheduler sends the next notification.
 
 ## How it works
 
-`snooze(queue, reminderId, now)` asks the queue to replace the reminder's
-entry with one due at `now` plus ten minutes. The replacement is a single call
-to the queue, so the reminder never has two entries, or none. It sends no
-notification itself.
+`snooze(queue, reminderId, now)` asks the queue to replace the entry
+in one write. `now` is the time of the tap. `snooze-times.js` supplies
+the delay in milliseconds.
 
 ## Why it is shaped this way
 
-One call replaces the entry because removing and then adding lost the reminder
-when the app was killed between the two. Why the ten minutes are a constant in
-`snooze-times.js` is not recorded.
+Removing the old entry before adding the new one lost a reminder when
+the process stopped between the two writes. Replacing it in one write
+closes that gap. The snooze Behavior sets the ten-minute delay.
 
 ## What callers rely on
 
-- After `snooze` returns `true`, the queue holds exactly one entry for the
-  reminder.
-- A reminder with no entry, because it was dismissed or its todo was
-  completed, is left alone, and `snooze` returns `false`.
+- A return of `true` means the queue holds one entry for the reminder,
+  ready to fire at the new time.
+- When the entry is absent, `snooze` returns `false` and leaves the
+  queue alone. Completing the todo removes the entry.
 
 ## Relations
 
@@ -257,28 +291,22 @@ when the app was killed between the two. Why the ten minutes are a constant in
 - covers src/reminders/snooze-times.js
 ```
 
-"Handles snoozing" would explain nothing. This record lets an agent predict
-what the code does before opening it, says which part of its shape has a known
-reason and which does not, and names the three records a change here could
-break.
+A caller can now predict the outcome of trying to snooze a completed
+todo. The record also points to the Behavior that owns the ten minutes.
+If the constant changes to nine, the Description can report the new
+value while the Behavior still asks for ten. The gap is work to resolve.
 
-A Description is placed at the code it explains and may cover a few files that
-make one unit. Its Relations lines are how Intent finds, from a changed file,
-everything that change bears on. The Description of a test file carries one
-more kind of line, naming the Check each test decides:
+The link to code runs from the record to the file. Source, tests and
+comments stay free of Intent IDs. `intent validate` flags a known ID
+in code. When Git can establish a move, `intent follow` moves the
+Description with its code. The record keeps its ID.
 
-```markdown
-- applies behavior:snoozed-reminder-comes-back-once:once-after-ten-minutes, "comes back once"
-```
+## Discipline
 
-When the code and a Behavior disagree, the Description says what the code does
-and the Behavior goes on saying what was meant. The gap between them is then
-work in plain sight.
-
-### Discipline
-
-A Discipline states a practice: what to do, when it applies, how to follow it,
-and when to set it aside.
+A Discipline explains how to do work of a particular kind, when the
+practice applies and what would justify setting it aside. Consider a
+change that catches a failed store write and continues. The screen
+could appear to work while the reminder was lost.
 
 ```markdown
 ---
@@ -321,35 +349,100 @@ store call's rejection is left unhandled.
 **Applied by.** judgment
 ```
 
-Disciplines are not written in the project. They come in Packs, released on
-their own schedule and adopted as released, because how to write good
-JavaScript does not change when the product does. A project records which
-Pack it adopted, at which version, and which paths it applies to, and the
-Pack's Checks reach every change in those paths. When the project needs its
-own rule about a practice, it writes that rule in one of its
-own records and names the Discipline there, so the adopted copy stays as
-released and takes its next update cleanly.
+A failed refresh can leave a cached value on screen if it remains
+valid and the next refresh tries again. The same exception cannot
+justify telling someone a new reminder was saved after the write
+failed.
+
+The [project file](../../examples/reminders/intent/intent.json) names
+the `js-async` Pack, version `1.0.0`, with a fingerprint of the copy and
+the pattern `src/**`. The practice reaches matching changes even
+when no Description mentions the store. The project keeps the Pack
+exactly as released. A project-specific rule goes in a Blueprint with
+a `practice` relation and its own Check, so the next Pack release can
+replace the copy cleanly.
 
 ## How the records connect
 
-Records name the records they relate to. A relation is written once, by
-whoever knows it when it becomes true, in the record they are writing, and
-Intent reads it in both directions.
+A relation is written once, by whoever knows it. `intent read` shows
+the connections in both directions. For example, both Behaviors write
+`bounded by`. Reading the Assurance shows them both even though the
+Assurance itself has no Relations section.
 
-| Relation | Written in | Says |
+| Relation | Where it is written | What it tells the reader |
 | --- | --- | --- |
-| `serves` | a Description, a Blueprint | this code, or this design, delivers that Behavior |
-| `follows` | a Description | this code keeps that Blueprint |
-| `keeps` | a Description, a Blueprint | this code, or this design, meets that Assurance |
-| `bounded by`, `bounds` | a Behavior, an Assurance | that Assurance applies to this Behavior |
-| `bounds the whole product` | an Assurance | it applies to everything |
-| `covers` | a Description | these further files belong to the unit it explains |
-| `applies` | the Description of a test file | this named test decides that Check |
-| `practice` | a Blueprint | the project's own rule about that Discipline |
+| `serves` | Description or Blueprint | Which Behavior the code or design delivers |
+| `follows` | Description | Which Blueprint the code follows |
+| `keeps` | Description or Blueprint | Which Assurance the code or design upholds |
+| `bounded by` or `bounds` | Behavior or Assurance respectively | Which Assurance applies to which Behavior, written on either side once |
+| `bounds the whole product` | Assurance | The quality is required across the product |
+| `practice` | Blueprint | Which adopted Discipline the project's own rule concerns |
 
-From any changed file Intent walks these lines: to the Description placed at
-the file or above it, to the Behaviors that code serves, the Blueprints it
-follows and the Assurances it keeps, to the Assurances that apply to those
-Behaviors or to the whole product, and to the Disciplines adopted for that
-path. Every record reached carries the reason it was reached. Nothing is reached
-because two things sit near each other or use the same words.
+Three more connections answer questions that often come up together
+when a file changes.
+
+### Files and their Descriptions
+
+The [snooze Description](../../examples/reminders/intent/description/src/reminders/snooze.js.md)
+explains `src/reminders/snooze.js` by its place at
+`intent/description/src/reminders/snooze.js.md`. Its `covers` line adds
+`src/reminders/snooze-times.js` to the same unit. Changing either file
+brings the reader back to this explanation.
+
+A folder Description sits at the folder's `README.md` in the mirror.
+Its placement brings it to a reader working below that folder. It
+explains only files it names with `covers`. If a covered file disappears,
+`COVERS_MISSING` points back to the line. Any possible Checks listed
+there are leads from today's Description. They establish no earlier
+coverage and add nothing to the form.
+
+### Selecting a Check for a new file
+
+The [Description of `src/`](../../examples/reminders/intent/description/src/README.md)
+has three rules. The patterns are relative to `src/`.
+
+```markdown
+- selects blueprint:only-scheduler-fires-reminders:no-second-sender for **/*.js
+- selects description:src.reminders.reminders-js:failed-write-never-confirms for scheduler/queue.js
+- selects behavior:reminder-fires-time-once-even:fires-once-after-restart for store/store.js
+```
+
+A new JavaScript file under `src/` could introduce a second sender.
+The first rule brings that one Check with its Blueprint for context.
+It stops there. The Blueprint serves two Behaviors, and their Checks
+need a separate reason to appear. The file still needs an explanation,
+and a reader still has to judge the sending path.
+
+The other rules reach across a call. The queue can hide a failed write
+from its caller. The store can lose the mark that keeps a reminder from
+firing again. `intent checks --list src/store/store.js` lets you see the
+restart Check arrive by that route without starting a report.
+
+### Naming a test for a Check
+
+The [snooze test file's Description](../../examples/reminders/intent/description/tests/reminders/snooze.test.js.md)
+names a test that alone can decide the timing claim.
+
+```markdown
+- applies behavior:snoozed-reminder-comes-back-once:once-after-ten-minutes, "comes back once"
+```
+
+A linked `applies` line reaches the record that holds the named Check.
+For example, `intent checks --list tests/reminders/snooze.test.js` also
+lists `others-untouched` because it shares that Behavior. Only
+`once-after-ten-minutes` is tied to `comes back once`. The test
+`leaves other reminders alone` exists in the file and still needs its
+own tie. That is why `intent gaps` lists `others-untouched`.
+
+A tie requires a Check that declares `test` and the quoted text
+somewhere in the file. Renaming the test to `comes back once after
+restart` leaves `comes back once` in the file, so the old tie can
+still look active. Verify the full runnable name and its assertions.
+If the text disappears, the listing marks the tie inactive. The
+linked line still brings the record. A tie to a judgment Check leaves
+the judgment with a reader.
+
+See [How Intent works](how-intent-works.md) for what happens on a
+change and [Checks](checks.md) for how to judge the evidence. The
+[records](../../spec/records.md) and [relations](../../spec/relations.md)
+contracts give the exact forms.

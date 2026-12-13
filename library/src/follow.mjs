@@ -2,14 +2,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { sortPaths, byPath } from './text.mjs';
-import { underIntent } from './ids.mjs';
-import { git, gitRefusal, nameStatus, untracked, revParse } from './git.mjs';
+import { sortPaths, trimEnd } from './text.mjs';
+import { isProjectPath, underIntent } from './ids.mjs';
+import { parseRelationLine } from './record.mjs';
+import { descriptionFile, placementBlocker, placementConflicts } from './placement.mjs';
+import { git, gitRefusal, nameStatus, untracked, revParse, changeReadError } from './git.mjs';
 import { isFile, isDir, entries } from './fsx.mjs';
 import { openProject, refuse, argsRefusal, answer, findings, parts, count } from './answer.mjs';
 
 const exists = (M, p) => isFile(path.join(M.root, p));
-const lastCommit = (root, p) => { const r = git(root, ['log', '-1', '--format=%H', '--', p]); return r.code === 0 && r.out.trim() ? r.out.trim() : null; };
+const lastCommit = (root, p) => { const r = git(root, ['--literal-pathspecs', 'log', '-1', '--format=%H', '--', p]); return r.code === 0 && r.out.trim() ? r.out.trim() : null; };
+const filesUnder = (root, rev, folder) =>
+  git(root, ['--literal-pathspecs', 'ls-tree', '-r', '-z', '--name-only', rev, '--', `${folder}/`]).out.split('\0').filter(Boolean);
 const atHead = (root, p) => revParse(root, `HEAD:./${p}`);
 
 /** The paths git reports `p` renamed or copied to, by the three rules in order. */
@@ -20,7 +24,7 @@ function movesOf(M, p, ctx) {
   if (r1.length) return r1;
   const blob = atHead(root, p);
   if (blob) {
-    const hits = ctx.untracked().filter((u) => ctx.hash(u) === blob);
+    const hits = ctx.untracked.filter((u) => ctx.hash(u) === blob);
     return hits;
   }
   let cur = p;
@@ -50,7 +54,43 @@ function hasher(root) {
   };
 }
 
-const descriptionFile = (place, folder) => (folder ? (place === '.' ? 'intent/description/README.md' : `intent/description/${place}/README.md`) : `intent/description/${place}.md`);
+/** Decide once per missing path, before moving any file or rewriting its references. */
+function resolveMoves(root, found, { missingFiles, missingFolders, coveredPaths, descriptions }) {
+  const placed = new Map(descriptions.map(r => [r.place, r]));
+  const targets = new Map();
+  for (const [from, to] of found) if (to.length === 1) targets.set(to[0], [...(targets.get(to[0]) ?? []), from]);
+  const blocked = new Map(), destinations = [];
+  for (const [from, paths] of found) {
+    const folder = missingFolders.has(from), to = paths[0];
+    const existsAs = folder ? isDir : isFile;
+    if (folder && missingFiles.has(from)) blocked.set(from, 'the same path is described as a file and a folder');
+    else if (!paths.length) blocked.set(from, 'no rename found');
+    else if (paths.length > 1) blocked.set(from, 'split or copied into several paths');
+    else if (targets.get(to).length > 1) blocked.set(from, `merged: ${targets.get(to).join(' and ')} move to ${to}`);
+    else if (!(folder && to === '.') && !isProjectPath(to)) blocked.set(from, 'the new name is not a project path');
+    else if (underIntent(to) || !existsAs(path.join(root, to))) blocked.set(from, 'no rename found');
+    else if (placed.has(to)) blocked.set(from, `the new place already holds a Description, ${placed.get(to).id}`);
+    else if (coveredPaths.has(from) && parseRelationLine(trimEnd(`- covers ${to}`)).target !== to) {
+      blocked.set(from, 'a covers line cannot preserve this path exactly');
+    } else if (placed.has(from)) {
+      const file = descriptionFile(to, folder);
+      if (!folder && path.basename(to) === 'README') blocked.set(from, 'a file named README cannot have its own Description');
+      else if (file.split('/').some(name => name.startsWith('.'))) blocked.set(from, `${file} would be hidden from the project reader`);
+      else {
+        const obstacle = placementBlocker(root, file);
+        if (obstacle) blocked.set(from, obstacle);
+        else destinations.push({ file, from });
+      }
+    }
+  }
+  for (const [from, reason] of placementConflicts(root, destinations)) blocked.set(from, reason);
+  const resolved = new Map(), unresolved = [];
+  for (const from of sortPaths(found.keys())) {
+    if (blocked.has(from)) unresolved.push(`${from}: ${blocked.get(from)}`);
+    else resolved.set(from, found.get(from)[0]);
+  }
+  return { resolved, unresolved };
+}
 
 export function follow({ cwd, args = [] }) {
   const p = openProject(cwd);
@@ -60,23 +100,29 @@ export function follow({ cwd, args = [] }) {
   const pre = gitRefusal(root);
   if (pre) return refuse(pre, 'Follow reads moves from git: run it in a git working tree that tracks the project.');
   const descriptions = [...M.records.values()].filter((r) => r.layer === 'description' && r.place !== undefined && !underIntent(r.place));
-  const missingFiles = new Set(), missingFolders = new Set();
+  const missingFiles = new Set(), missingFolders = new Set(), coveredPaths = new Set();
   for (const r of descriptions) {
     if (r.folder === false && !exists(M, r.place)) missingFiles.add(r.place);
     if (r.folder && !isDir(path.join(root, r.place))) missingFolders.add(r.place);
-    for (const x of r.relations) if (x.verb === 'covers' && !exists(M, x.target)) missingFiles.add(x.target);
+    for (const x of r.relations) if (x.verb === 'covers' && !exists(M, x.target)) {
+      missingFiles.add(x.target);
+      coveredPaths.add(x.target);
+    }
   }
   if (!missingFiles.size && !missingFolders.size) return answer(["Nothing to follow: every Description's code is where it is placed."]);
-  let others;
-  const ctx = { headDiff: nameStatus(root, ['-M', '--relative', 'HEAD']), untracked: () => (others ??= untracked(root)), hash: hasher(root) };
-  const placedAt = (q) => descriptions.find((r) => r.place === q);
+  const headDiff = nameStatus(root, ['-M', '--relative', 'HEAD']), others = untracked(root);
+  if (others === null || (headDiff === null && revParse(root, 'HEAD'))) {
+    return refuse(changeReadError('the paths needed to follow moves'), 'Restore the git comparison and run intent follow again.');
+  }
+  const ctx = { headDiff, untracked: others, hash: hasher(root) };
   const found = new Map();
-  for (const f of sortPaths(missingFiles)) found.set(f, movesOf(M, f, ctx));
+  for (const f of sortPaths(missingFiles)) if (!missingFolders.has(f)) found.set(f, movesOf(M, f, ctx));
   for (const F of sortPaths(missingFolders)) {
-    let files = git(root, ['ls-tree', '-r', '--name-only', 'HEAD', '--', `${F}/`]).out.split('\n').filter(Boolean);
+    if (missingFiles.has(F)) { found.set(F, []); continue; }
+    let files = filesUnder(root, 'HEAD', F);
     if (!files.length) {
-      const c = lastCommit(root, F);
-      files = c ? git(root, ['ls-tree', '-r', '--name-only', `${c}^`, '--', `${F}/`]).out.split('\n').filter(Boolean) : [];
+      const c = lastCommit(root, `${F}/`);
+      files = c ? filesUnder(root, `${c}^`, F) : [];
     }
     const gs = new Set();
     let ok = files.length > 0;
@@ -88,21 +134,7 @@ export function follow({ cwd, args = [] }) {
     }
     found.set(F, ok && gs.size === 1 ? [...gs] : []);
   }
-  const targets = new Map();
-  for (const [from, to] of found) if (to.length === 1) targets.set(to[0], [...(targets.get(to[0]) ?? []), from]);
-  const resolved = new Map(), unresolved = [];
-  for (const [from, to] of [...found].sort((a, b) => byPath(a[0], b[0]))) {
-    const folder = missingFolders.has(from);
-    let reason = null;
-    if (!to.length) reason = 'no rename found';
-    else if (to.length > 1) reason = 'split or copied into several paths';
-    else if (targets.get(to[0]).length > 1) reason = `merged: ${targets.get(to[0]).join(' and ')} move to ${to[0]}`;
-    else if (folder ? !isDir(path.join(root, to[0])) : !exists(M, to[0])) reason = 'no rename found';
-    else if (underIntent(to[0])) reason = 'no rename found';
-    else if (placedAt(to[0])) reason = `the new place already holds a Description, ${placedAt(to[0]).id}`;
-    if (reason) unresolved.push(`${from}: ${reason}`);
-    else resolved.set(from, to[0]);
-  }
+  const { resolved, unresolved } = resolveMoves(root, found, { missingFiles, missingFolders, coveredPaths, descriptions });
   const moved = [], covered = [];
   const fileOf = new Map(descriptions.map((r) => [r.id, r.file]));
   for (const r of descriptions) {
@@ -122,14 +154,14 @@ export function follow({ cwd, args = [] }) {
     for (const x of r.relations) {
       const q = x.verb === 'covers' ? resolved.get(x.target) : undefined;
       if (q === undefined || !missingFiles.has(x.target)) continue;
-      parts[x.line - 1] = parts[x.line - 1].replace(`covers ${x.target}`, `covers ${q}`);
+      parts[x.line - 1] = parts[x.line - 1].replace(`covers ${x.target}`, () => `covers ${q}`);
       covered.push(`${fileOf.get(r.id)}:${x.line}: covers ${x.target} -> covers ${q}`);
       changed = true;
     }
     for (const s of r.readAgainst) {
       const q = resolved.get(s.source);
       if (q === undefined || !missingFiles.has(s.source)) continue;
-      parts[s.line - 1] = parts[s.line - 1].replace(`- ${s.source} `, `- ${q} `);
+      parts[s.line - 1] = parts[s.line - 1].replace(`- ${s.source} `, () => `- ${q} `);
       changed = true;
     }
     if (changed) fs.writeFileSync(abs, parts.join('\n'));

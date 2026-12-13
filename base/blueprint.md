@@ -1,143 +1,107 @@
 # Writing a Blueprint
 
-A Blueprint records an agreement about structure: what the code must keep,
-what that serves, what was turned down, and what it costs. This page says
-what a Blueprint settles, what to show for the question it answers, and what
-a weak one lets through. Read [principles.md](principles.md) first: this page
-leans on principles 1 and 4.
+A Blueprint records an agreement about how the software is built.
+State the choice, what it protects, which alternatives the team
+rejected and what cost it accepted. Start with
+[the principles](principles.md).
 
-The examples come from a small todo app: a person sets reminders on their
-todos, and a scheduler fires each reminder as a notification on their phone.
+A screen and the scheduler both send the same notification. The phone
+discards the duplicate. The person sees exactly one alert. If the team
+reserved sending for the scheduler, the screen still broke the
+agreement. No count on the phone will show it.
 
-## What a Blueprint is
+## Find the choice that was made
 
-Working software can break a Blueprint completely. Every reminder can go on
-firing, on time and once, while a second component has started sending
-notifications of its own and something downstream happens to drop the
-duplicates. No test of a Behavior shows that. The agreement was about who
-sends, and only the shape of the code shows whether it was kept.
+"We use a queue for reminders" describes a system that could also
+send directly from every screen. Ask whether a screen may send if
+it consults the queue first. May it ask a helper to send? What if the
+screen is the only part of the app running?
 
-A Blueprint tells an agent what it may not route around. It is the record of
-a decision a person or a team made, and it is written when that decision
-constrains code that has not been written yet.
+Look for a decision people made. Read the Behaviors and Assurances
+that made the choice matter. Read Descriptions to find the places
+where an agent could take a different route. Finding every send in
+one folder tells you where sends happen today. It cannot tell you
+whether the team agreed to keep them there.
 
-It is not a Description. A Description says how code works now, whether or
-not anyone chose that. A Blueprint says what was chosen, whether or not the
-code has caught up.
+If the choice is open, give the team two paths with the same visible
+outcome and ask which they would accept. Where nobody agreed on a
+structure, keep the observed arrangement in a [Description](description.md).
+A decision can also precede the code that will keep it.
 
-Create the record with `intent create blueprint "<title>"`. Make the title
-the decision as a sentence: "Only the scheduler fires reminders".
+## Write what a later change must keep
 
-Intent gives the new record four sections, **Decision**, **Why**,
-**Rejected** and **Cost accepted**, and a **Relations** section. The decision
-and its reach go in Decision. What it serves goes in Why, in words, and in
-Relations, by ID. What was turned down goes in Rejected, and what it costs in
-Cost accepted.
+Use `intent create blueprint "<title>"`. State the choice in the title,
+as in "Only the scheduler fires reminders". In the summary give the
+permitted route and the shortcut the decision rules out.
 
-## What it settles
+- **Decision.** Name the effect, who may cause it, what must happen
+  first and which callers the rule covers. Include the exception that
+  would otherwise look like a breach. Leave room for different ways
+  of keeping the agreement.
+- **Why.** Name the failure that made the choice matter. Two senders
+  would each need to know what the other had already sent.
+- **Rejected.** Give the alternative that was actually weighed and
+  what went against it. The next agent to find the design awkward
+  will think of it too.
+- **Cost accepted.** What can get worse while the agreement is being
+  kept? A slow scheduler makes every reminder late together. This
+  gives the team a reason to reopen the decision if the cost grows.
 
-**The decision.** The arrangement that was chosen, stated so that a violation
-can be recognised. "Anything that wants a reminder fired adds an entry to the
-scheduler's queue; the scheduler alone sends notifications." An agent can hold
-a change against that. It cannot hold a change against "reminders are
-centralised".
+Where a reason, an alternative or a cost is missing, ask who knows it.
+If it cannot be recovered, say so where it belongs. "No rejected design
+is recorded" keeps a later reader free to ask. A plausible history you
+made up tells them a choice has already been weighed and refused.
 
-**Its reach.** Which parts of the code it governs, and which callers and
-situations. A decision about the scheduler that says nothing of the sync job
-leaves the sync job free.
+### Show the part of the design that settles the question
 
-**What it serves.** The Behaviors and Assurances it exists to deliver. Name
-them in the Relations section. A structure with nothing to serve is a
-preference.
+A diagram of a queue between two boxes still leaves open who may
+send. Choose the explanation by the question a reader must answer.
 
-**What was turned down, and why.** The next agent to find this structure
-awkward will think of the same alternative. Tell it what happened when that
-was tried or weighed: "each screen firing its own reminders: one fired by the
-list screen and again by the scheduler after a restart".
+| What two implementations could disagree on | What to show |
+| --- | --- |
+| Who owns an effect | Who may call whom, who acts and which route would bypass the owner |
+| What a caller can rely on | Each return and failure, including whether the effect may already have happened when the call fails |
+| What a value means | Units, identity, which copy is authoritative and how other copies are rebuilt |
+| Which operations are legal now | The state before the event, the permitted transition and what happens to a refused event |
+| What happens when two calls overlap | Two orders that would give different answers and the step at which each outcome is decided |
+| What survives a failure halfway | At each interruption, what persists, what the caller sees and what the caller can safely retry |
+| What a message promises | What it acknowledges, how to recognise a repeat and which ordering the receiver can count on |
+| Where permission is checked | How identity is established, who checks the right and what happens when it ends |
+| How the parts share a budget | The calculation from the agreed limit, including costs paid twice or at the same time |
+| How a change of version works | Which versions coexist, which copy each reads and the last point at which going back is safe |
 
-**What it costs.** Every structure costs something. "Every reminder waits on
-one scheduler; when it is slow, all reminders are late together." Stating the
-cost tells an agent which complaint is already known and accepted, and tells a
-person when the decision is worth reopening.
-
-**What is not known.** You will often write a Blueprint for code that already
-exists, and find that nobody recorded what was weighed or which cost was
-accepted. Ask the person whether anyone knows. If nobody does, say so in the
-section where it would go: "No rejected design is recorded. Before replacing
-the single queue, ask a person." A rejected design you made up tells the next
-agent that it was weighed and refused, and it was not.
-
-## The question the design answers tells you what to show
-
-A Blueprint answers a question someone would otherwise settle differently.
-Find the question, and show what settles it. A diagram with labelled boxes
-settles nothing until it says what each box may and may not do.
-
-| The question | Show | What settles nothing |
-| --- | --- | --- |
-| Where does a responsibility belong? | Who owns it, who may call whom, and the path that would go round | A box named "scheduler" |
-| What can callers rely on at this boundary? | Each operation, what it returns, each failure, and whether the effect may already have happened when it fails | One example of success |
-| What does this information mean, and who owns it? | Units, identity, which copy is the true one, how the others are rebuilt | "A numeric field" |
-| What is allowed to happen, in what order? | The states, the events, and what each event does in each state, the refused ones included | A chain from "requested" to "done" |
-| What happens when two things overlap? | The two orders they can run in, and what makes each safe | "Atomic", "consistent" or "thread-safe" with no named boundary |
-| Who deals with a failure halfway? | Each point it can stop at: what is stored, what the caller sees, what may be done next | "Retry on failure" |
-| What do parts that talk by message owe each other? | What each message means, how a repeat is told from a new one, what order is assumed | "Exactly once", unqualified |
-| Where is permission checked? | Where identity is established, where each right is checked, where it ends | The name of a mechanism |
-| How does it stay inside its budget? | The budget divided among the parts, with the arithmetic | Component figures added up |
-| How does it change without breaking what exists? | Which versions run side by side, which one is authoritative at each stage, and the point after which there is no going back | "Deploy, migrate, switch" |
-
-Keep several views of one decision in one record, and say how they relate.
-Give a second decision its own record when it has its own reach, its own
-reasons, or its own occasion to change.
-
-Leave open what was not decided. If three algorithms would all keep the
-agreement, do not name one because it is familiar.
+Keep different views of one choice together. Give an independent
+decision its own record when its reach, reasons or occasion to change
+differ. If several algorithms would keep the agreement, leave the
+algorithm to the implementer.
 
 ## Relations
 
-- **`serves <behavior id>`** for a Behavior this structure exists to deliver.
-- **`keeps <assurance id>`** for an Assurance it upholds.
-- **`practice <discipline id>`** when this Blueprint holds the project's own
-  rule about a practice from an adopted Pack. The adopted copy stays as
-  released, and the project's stricter or more specific Check lives here.
+In **Relations**, write the connections that explain the decision.
 
-A Blueprint never names a Description. Each Description whose code keeps the
-agreement writes `follows <blueprint id>`, because whoever explains the code
-is the one who knows.
+- `- serves <behavior id>` tells a reader which outcome this structure
+  delivers. Take "once" from the [Behavior](behavior.md). Give back
+  the one place responsible for deciding to send. Leave the count
+  the person actually receives to the Behavior's Check.
+- `- keeps <assurance id>` names a quality the structure upholds.
+  Take the start of protection from the [Assurance](assurance.md).
+  If the team chose a particular order for writing and confirming,
+  spell it out here. The need to survive a crash alone does not
+  dictate one storage design.
+- `- practice <discipline id>` names an adopted [Discipline](discipline.md)
+  when this Blueprint holds the project's own rule and Check about
+  that practice. Give the project decision its own words. The
+  adopted copy stays as released.
 
-## Its Checks
+A Description of code that keeps the agreement writes
+`- follows <blueprint id>`. Read those incoming connections to find
+the callers and effects you will need to examine. There is no need to
+copy the list of files into the Blueprint.
 
-A Check on a Blueprint looks at the code's shape. It is decided by reading:
-who calls the notifier, what imports the store, where a thing is written.
-State what was read. "The diff adds no call to the notifier" covers the
-change. "No file outside `src/scheduler/` calls the notifier" covers the code.
-They are different claims, and the second is usually the one the Blueprint
-means.
+## Derive a Check from two ways to get the right answer
 
-A Check that tests results does not protect a Blueprint. "Reminders still fire
-once" passes while the agreement is broken ([checks.md](checks.md)).
-
-## A weak Blueprint, and what it lets through
-
-```markdown
-# Queue architecture
-
-We use a queue for reminders.
-
-## Decision
-
-Reminders go through a queue for reliability.
-```
-
-An agent can add a second sender beside the queue and contradict nothing
-here. The record does not say who may send, what the queue is for, what was
-turned down, or what the queue costs. "For reliability" names an aim, and an
-aim does not constrain code.
-
-The same Blueprint, written: the scheduler alone sends, from one queue;
-"once" is kept in one place; screens firing their own reminders was turned
-down, with what went wrong; and every reminder waiting on one scheduler is
-the cost.
+In Reminders, read **Decision** first. Which steps must every send
+pass through? Which choices did the agreement leave open?
 
 ```markdown
 ---
@@ -145,39 +109,46 @@ the cost.
 ---
 # Only the scheduler fires reminders
 
-Every notification for a reminder is sent by the scheduler, from one queue.
-No screen, sync job or import sends one itself.
+Only the scheduler sends reminder notifications. Every send starts
+with a due entry in the same queue.
 
 ## Decision
 
-Anything that wants a reminder fired adds an entry to the scheduler's queue.
-The scheduler alone takes due entries and sends notifications.
-A snooze replaces a queue entry; it never sends.
+Screens, sync jobs and imports request a reminder by adding it to the
+queue. The scheduler alone takes due entries and sends notifications.
+Snooze replaces the queue entry and leaves delivery to the scheduler.
 
 ### Check no-second-sender
 
-**Claim.** No code outside `src/scheduler/` sends a reminder's notification.
+**Claim.** Only the scheduler sends reminder notifications, each for
+the due entry it takes from the one queue.
 
-**Fails when.** A screen, the snooze code, a sync job or an import calls the
-notifier itself, or marks a queue entry as fired.
+**Holds when.** Every send is the scheduler acting on that reminder's
+due entry, as Decision requires.
 
-**Evidence.** Every call to the notifier's `send` and to the queue's
-`markFired` in the code as the change leaves it, with the file each is in.
+**Fails when.** A path bypasses the queue, sends for a different entry
+or lets a screen send, even on a scheduler callback. A helper placed
+next to the scheduler could still let an import send immediately.
 
-**Limits.** Says nothing about whether the scheduler itself sends each
-reminder once: the Checks of the two Behaviors decide that.
+**Evidence.** Trace every send through its callers, wrappers, callbacks
+and recovery paths to the decision to send. Match the reminder sent to
+the entry taken. Trace new callers forward too. A new import may reach an
+old helper in a way it was never used before.
+
+**Limits.** A single sender can still send twice or too late. The
+Behavior Checks examine delivery.
 
 **Applied by.** judgment
 
 ## Why
 
-"Once" is kept in one place. Two senders would each need to know what the
-other had already sent.
+With one sender the scheduler can prevent repeats by keeping one record
+of delivery. Two senders would need to agree on what each had sent.
 
 ## Rejected
 
-Each screen firing its own reminders when it is open: a reminder fired by the
-list screen and again by the scheduler after a restart.
+Letting each open screen send its own reminders allowed the list screen
+to send one and the scheduler to send it again after restart.
 
 ## Cost accepted
 
@@ -190,10 +161,85 @@ together.
 - serves behavior:snoozed-reminder-comes-back-once
 ```
 
-## What no check sees
+### Hold the visible result fixed
 
-- Whether the decision was made by anyone, or inferred from the code.
-- Whether what the record says was turned down ever was.
-- Whether the code keeps the agreement. A Check says where to look.
-- Whether the decision is still the right one. The cost section tells a
-  person when to ask.
+In each case below the person gets one alert on time. Try deciding
+each from the words of the agreement, then from the words of the
+Check. Where would a reader have to guess?
+
+| Route to the same notification | What Decision allows |
+| --- | --- |
+| A screen queues a reminder. The scheduler takes the due entry and sends. | The screen asks for delivery and the scheduler decides to send. |
+| The same scheduler moves to another folder. Its callers and work are unchanged. | The agreement still holds. No folder was prescribed. |
+| The screen calls a helper inside the scheduler folder that sends immediately without taking a due entry. | The screen has found a way round the queue. |
+| The scheduler takes the due entry and calls back into a screen that sends. | The queue was consulted, but the screen still sends. |
+
+"No code outside `src/scheduler/` sends" admits the helper and rejects
+the move. Listing calls to `send` by file can give exactly the wrong
+answer in both directions. Keep the paths and function names in the
+evidence where they help a reader find the work.
+
+## Trace the decision in both directions
+
+Start from the send in `src/scheduler/scheduler.js`. Each pass through
+`fire` takes one entry from `queue.pending(now)` and sends for that
+entry's ID. Follow `tick` and `start` back to the events that call
+them. Finding a queue read somewhere earlier in a request would be
+too weak. A sender could take A from the queue and send B from a
+screen's current selection, even though B is due tomorrow.
+
+Now start at the new caller. Follow a snooze through `queue.replace`.
+The caller changes what will come due. The scheduler still decides
+when to send and performs the send. An import that calls a shared
+helper deserves the same trace, even if the import contains no
+call named `send` and no line in the scheduler changed.
+
+A caller could mark a reminder fired without sending anything. Verify
+whether the agreement also reserves that state change for the scheduler.
+The mark alone cannot establish that the caller sent a notification.
+
+A test of delivery counts would admit every route in the table.
+A dependency test can decide a narrower rule about imports if that
+rule was agreed and the test can see every way to import. Here a
+reader must establish who decides and acts on each path. Use
+`judgment`. A test that shows which paths ran can help the reader
+without deciding the whole claim.
+
+One forbidden route is enough to refute it. When the available paths
+all look right but a helper cannot be inspected, name what is missing.
+A system that sends nothing at all can keep this prohibition. The
+Behavior's Check still has to establish delivery.
+
+## Try a new caller on its own
+
+Try the familiar path and a possible new one separately. A listing for
+both may include the Check even if the new caller alone would miss it.
+
+```sh
+intent read blueprint:only-scheduler-fires-reminders:no-second-sender
+intent checks --list src/reminders/snooze.js
+intent checks --list src/import/calendar.js
+```
+
+Look for `follows` from the snooze Description. An importer might
+send reminders directly before anyone has described its code.
+That is why the Description of `src/` in Reminders carries this
+line in **Relations**.
+
+```markdown
+- selects blueprint:only-scheduler-fires-reminders:no-second-sender for **/*.js
+```
+
+Look for the matching rule beside the importer. Try
+`src/import/calendar.json` too. This rule should give no reason for
+that path. If another kind of file can also introduce a sender,
+reconsider the pattern. A [folder selection](description.md#get-a-check-to-a-new-file)
+brings this Check with the Blueprint for context. It neither
+explains the importer nor brings the Checks of every Behavior the
+Blueprint serves.
+
+Give the answer from Read to [a second reader](judge.md) to challenge
+the Check against the move and the shortcut. For a judgment on a
+change, the matching paths tell the judge where to start. The judge
+needs the whole change. The helper that settles who sent may be
+outside the folder altogether.

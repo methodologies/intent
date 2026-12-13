@@ -1,62 +1,90 @@
 ---
 {"id":"description:src.model-js"}
 ---
-# The document model: valid drawings and atomic history
+# The model validates a copy before replacing the drawing
 
-`model.js` keeps the drawing as plain, serializable data and lets no invalid document become current.
+`model.js` builds and checks documents, parses project text and keeps
+the Undo and Redo histories. It has no page or storage dependency.
 
 ## How it works
 
-It makes the blank and example documents, validates documents, parses project text and runs every edit, with undo and redo. It has no DOM or storage access. Its exported `LIMITS` hold 8 layers, 1,200 marks, 60,000 points, 2 MiB and 40 history entries; the 960 by 640 size, the 10,000 points per stroke and the bounds of each mark are checked in `validate`.
+`validate` checks a 960 × 640 document with 1–8 layers, at most 1,200
+marks, at most 60,000 points and at most 2 MiB of serialized UTF-8.
+It checks names, IDs, the selected layer, tool settings and coordinates.
+Strokes allow up to 10,000 points. Shapes take two and fills take one.
 
-`parseProject` measures the text as UTF-8 and refuses more than 2 MiB before parsing, reports a JSON error as a fixed message, validates the result and returns a clone. `Studio.edit` clones the current document, applies the change to the clone and validates it; when the clone differs from the current document, it pushes the previous document as a snapshot, drops the oldest past 40, makes the clone current and clears redo. An edit that changes nothing adds no history. `replace` validates its document, then edits through the same path; `mark` clones the mark it is given and refuses a hidden selected layer. Undo and redo swap whole snapshots, cloning on the way in and out.
+`parseProject` checks the byte length of the original text before
+parsing JSON. It gives a fixed message for malformed JSON, validates
+the object and returns a copy.
+
+`Studio.edit` changes a copy, validates it and compares the serialized
+result with the current drawing. An unchanged result returns `false`.
+A change saves the previous document, drops the oldest snapshot beyond
+40, installs the candidate and clears Redo. Undo and Redo copy whole
+snapshots as they move between the two histories.
+
+`replace` validates its input before using the edit path. `mark` refuses
+a hidden layer and copies the mark into the selected visible layer.
 
 ## Why it is shaped this way
 
-Cloning before validating makes a failed edit or a refused project atomic: the current document and history are untouched until the candidate is valid. Full snapshots favor restoring an edit whole over saving memory. Keeping the model free of the browser keeps it testable in Node.
+A refused edit can leave the drawing and both histories intact because
+the callback works on a candidate. Full copies cost memory but restore
+every layer and the selection together. Node can exercise these rules
+without a browser.
 
 ## What callers rely on
 
-- Every document a `Studio` holds is valid: a selected layer exists, layer IDs are unique, and dimensions, names, tools, colors, sizes, opacities, point counts, coordinates and totals are within bounds.
-- Validation throws an Error whose message is written for the artist; callers show it and keep the previous document.
-- Nothing returned or stored shares objects with what a caller passed in or holds.
-- The example's coordinates satisfy the same validation as an opened project.
+- `validate` returns the object it received. The `Studio` constructor
+  copies a validated input. Its `doc` property exposes the current
+  document. Callers must use the edit path for drawing changes.
+- A validation error carries a message the caller can show the artist.
+- The blank and example drawings have to pass the same checks as an
+  imported document.
 
 ### Check no-op-no-history
 
-**Claim.** An edit that leaves the document unchanged adds no history entry.
+**Claim.** An edit that leaves the document unchanged adds no history
+entry.
 
-**Fails when.** A no-op edit consumes a history slot.
+**Fails when.** A no-op edit takes an Undo step.
 
-**Evidence.** A model test that runs an edit that changes nothing and reads
-that it returned false and that the history holds what it held.
+**Evidence.** Add one mark. Pass an empty callback to `edit`.
+Expect `false` and a history length of one.
+
+**Limits.** The length alone cannot show whether an earlier
+entry changed.
 
 **Applied by.** test
 
 ### Check mark-input-cloned
 
-**Claim.** A mark passed to the model is cloned, so changing the caller's
-object afterward changes nothing in the document.
+**Claim.** Changing a mark after giving it to the model leaves the
+stored mark unchanged.
 
-**Fails when.** Changing a mark's points after passing it in changes the
-document.
+**Fails when.** A caller can edit the drawing by mutating a point in
+the original mark.
 
-**Evidence.** A model test that passes a mark to the model, changes the
-caller's object, and reads the mark in the document.
+**Evidence.** Add a mark starting at x = 50. Set the first x value
+on the caller's copy to 800. Read the stored point and expect 50.
+
+**Limits.** This mutation probes one nested coordinate.
 
 **Applied by.** test
 
 ### Check example-valid
 
-**Claim.** The blank document and the authored example pass the same
-validation as imported projects, and the example survives a round trip through
-parseProject.
+**Claim.** The blank and example drawings pass validation. The example
+survives a project JSON round trip.
 
-**Fails when.** The example breaks a bound, or parsing its JSON gives a
-different document.
+**Fails when.** Validation rejects either document or the parsed example
+differs from the original.
 
-**Evidence.** A model test that validates the blank document and the example,
-and parses the example's own JSON back to an equal document.
+**Evidence.** Validate both documents. Check for one layer in the
+blank drawing and two in the example. Serialize the example, pass it
+through `parseProject` and compare the whole document.
+
+**Limits.** Only the example goes through the text parser.
 
 **Applied by.** test
 
@@ -75,12 +103,12 @@ and parses the example's own JSON back to an equal document.
 ## Read against
 
 - src/model.js sha256:4815444ef079a030
-- behavior:layers-can-added-selected sha256:536ed8a09baf9cc9
-- behavior:edit-changes-only-selected sha256:e8ff0506c5255da7
-- behavior:undo-redo-restore-whole-edits sha256:2cdcbaf1a841b5dc
-- behavior:downloaded-project-opens-again sha256:4703f891e0424031
-- behavior:new-open-clear-never-lose sha256:60b313b7eb576be8
-- blueprint:one-plain-document-model-owns sha256:f15697f14fb6fd3c
-- blueprint:every-project-read-one-parser sha256:0a930458c34e2781
-- assurance:document-stays-within-declared sha256:293716646dff59ae
-- assurance:nothing-replaces-drawing-before sha256:ca542449e953ee7f
+- behavior:layers-can-added-selected sha256:eceaf0cbc25925bc
+- behavior:edit-changes-only-selected sha256:145d264bc7832e88
+- behavior:undo-redo-restore-whole-edits sha256:19d2202b68abd93a
+- behavior:downloaded-project-opens-again sha256:1b62862318a3e9d3
+- behavior:new-open-clear-never-lose sha256:303a90cb2a0951f6
+- blueprint:one-plain-document-model-owns sha256:32b08525d16988e7
+- blueprint:every-project-read-one-parser sha256:fb696c5b95ad914e
+- assurance:document-stays-within-declared sha256:8eaa593912ba6e0e
+- assurance:nothing-replaces-drawing-before sha256:b6b55e1e99c78a37

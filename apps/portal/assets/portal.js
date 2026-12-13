@@ -1,4 +1,4 @@
-// The portal's script. It adds conveniences and no content: a record opened as a panel over the page, Outline and Help laid over
+// The portal's script. It adds conveniences and no content: a record opened as a panel below the record, Outline and Help laid over
 // the page, and search, which ranks with the Library's own module. Without it, every name still goes to its page.
 const up = document.body.dataset.up ?? '';
 const homeUrl = new URL(up || './', location.href);
@@ -26,6 +26,7 @@ const button = (text, cls, label) => { const b = document.createElement('button'
    margin and Close, shifted in and scrolled into view. A holder is the page or a panel: a row (a record beside its
    margin) and, under it, at most one panel, which the one open name of that margin names. */
 const doc = document.querySelector('.doc');
+const pending = new WeakMap();
 const items = (holder) => [...holder.querySelectorAll(':scope > .row > .margin a.opens[data-open]')];
 const opener = (holder) => items(holder).find((a) => a.getAttribute('aria-expanded') === 'true');
 const isChain = (hash) => hash.length > 1 && decodeURIComponent(hash.slice(1)).split('/').every((t) => /^[a-z]+:[a-z0-9_.-]+$/.test(t));
@@ -39,6 +40,7 @@ function recordChain() {
 }
 /** Close what a holder's margin has open, and everything opened under it. */
 function shut(holder) {
+  pending.delete(holder);
   holder.querySelector(':scope > .panel')?.remove();
   for (const a of items(holder)) a.setAttribute('aria-expanded', 'false');
 }
@@ -75,17 +77,23 @@ function panelOf(page, item) {
 /** Open what a margin name names under the record its margin belongs to; a name that is open closes. */
 async function openPanel(item, jump = true) {
   const holder = item.closest('.panel') ?? doc;
+  const origin = document.activeElement;
   const wasOpen = item.getAttribute('aria-expanded') === 'true';
-  shut(holder);
-  if (wasOpen) { recordChain(); return null; }
+  if (wasOpen) { shut(holder); recordChain(); return null; }
+  // Keep the current reading until its replacement arrives. A later choice takes precedence.
+  pending.set(holder, item);
   let page;
-  try { page = await pageAt(new URL(item.href).href); } catch { location.assign(item.href); return null; }
-  if (!holder.isConnected || !page.querySelector('[data-record]')) { if (holder.isConnected) location.assign(item.href); return null; }
+  try { page = await pageAt(item.href); } catch { page = null; }
+  if (!holder.isConnected || pending.get(holder) !== item) return null;
+  if (!page?.querySelector('[data-record]')) { location.assign(item.href); return null; }
   shut(holder);
   const panel = holder.appendChild(panelOf(page, item));
   item.setAttribute('aria-expanded', 'true');
   recordChain();
-  if (jump) panel.scrollIntoView({ block: 'start' });
+  if (jump && document.activeElement === origin) {
+    panel.querySelector('h2.title a').focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }
   return panel;
 }
 /** Close a panel and those within it, and give the focus back to the name that opened it. */
@@ -97,19 +105,20 @@ function closePanel(panel) {
   item?.scrollIntoView({ block: 'nearest' });
 }
 if (doc) {
-  for (const a of items(doc)) a.setAttribute('aria-expanded', 'false');
   doc.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const close = e.target.closest?.('.panel .close'), item = e.target.closest?.('.margin a.opens[data-open]');
     if (close) closePanel(close.closest('.panel'));
     else if (item) { e.preventDefault(); openPanel(item); }
   });
+  for (const a of items(doc)) a.setAttribute('aria-expanded', 'false');
 }
 
 /* Outline and Help: each strip link becomes a button that lays the page it led to over this one. */
 function layer(link, { pick, label }) {
   if (!link) return;
   const b = button(link.textContent, link.className, link.getAttribute('aria-label'));
+  b.setAttribute('aria-haspopup', 'dialog');
   link.replaceWith(b);
   b.addEventListener('click', async () => {
     const from = new URL(link.getAttribute('href'), location.href);
@@ -127,7 +136,10 @@ function layer(link, { pick, label }) {
     head.append(title, close);
     const body = document.createElement('div');
     body.className = 'home';
-    body.append(adopt(part, from));
+    const content = adopt(part, from);
+    content.removeAttribute('id');
+    for (const node of content.querySelectorAll('[id]')) node.removeAttribute('id');
+    body.append(content);
     for (const a of body.querySelectorAll('a[href]')) if (sameDoc(a.href, location.href)) a.setAttribute('aria-current', 'page');
     for (const a of body.querySelectorAll('[aria-current="page"]')) openAround(a);
     dialog.append(head, body);
@@ -153,6 +165,7 @@ const tools = document.querySelector('.tools');
 if (tools) {
   const ask = document.createElement('div');
   ask.className = 'ask';
+  ask.setAttribute('role', 'search');
   const input = document.createElement('input');
   input.type = 'search';
   input.placeholder = 'Search';
@@ -164,11 +177,21 @@ if (tools) {
   results.hidden = true;
   ask.append(input, results);
   tools.insertBefore(ask, tools.lastElementChild);
-  let loaded = null, active = -1;
+  let loaded, request = 0, retry = 0;
+  async function ranking() {
+    // A browser can cache a failed import. Change the fragment to retry the same file.
+    const url = new URL('_/rank.mjs', homeUrl);
+    if (retry) url.hash = String(retry);
+    try { return await import(url.href); } catch (error) { retry++; throw error; }
+  }
   const load = () => (loaded ??= Promise.all([
-    fetch(new URL('_/search.json', homeUrl)).then((r) => r.json()),
-    import(new URL('_/rank.mjs', homeUrl).href),
+    fetch(new URL('_/search.json', homeUrl)).then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    }),
+    ranking(),
   ]).then(([index, R]) => {
+    if (!index.code || typeof index.code !== 'object' || Array.isArray(index.code)) throw new Error('Invalid search index');
     const docs = index.records.map((d) => ({ id: d.id, set: new Set([...R.unique(R.fieldsOf(d)), ...R.unique(d.prose)]),
       checkIds: d.checks.map((c) => c.id), checkSets: d.checks.map((c) => new Set(R.unique([c.claim]))) }));
     return { index, R, docs, byId: new Map(index.records.map((d) => [d.id, d])) };
@@ -189,12 +212,7 @@ if (tools) {
     a.append(k, el('span', 'claim', title), ...extra);
     return a;
   };
-  async function run() {
-    const q = input.value.trim();
-    active = -1;
-    if (!q) { results.hidden = true; results.replaceChildren(); return; }
-    const { index, R, docs, byId } = await load();
-    if (input.value.trim() !== q) return;
+  function show(q, { index, R, docs, byId }) {
     const list = el('ul');
     const exact = [];
     if (byId.has(q)) { const d = byId.get(q); exact.push(link(d.href, d.kind, d.name, [], d.detail)); }
@@ -221,30 +239,63 @@ if (tools) {
     }
     results.replaceChildren(list);
     if (hits.length > shown.length) results.append(el('p', 'more', `${shown.length} of ${hits.length} shown`));
-    if (!list.children.length) results.append(el('p', 'more', `Nothing matches ${q}.`));
+    if (!list.children.length) {
+      const empty = el('p', 'more', `Nothing matches ${q}.`);
+      empty.setAttribute('role', 'status');
+      results.append(empty);
+    }
+  }
+  function dismiss() {
+    request++;
+    results.hidden = true;
+    results.replaceChildren();
+  }
+  async function run() {
+    dismiss();
+    const q = input.value.trim(), current = request;
+    if (!q) return;
+    const loading = load();
+    try {
+      const data = await loading;
+      if (current !== request) return;
+      show(q, data);
+    } catch {
+      if (loaded === loading) loaded = null;
+      if (current !== request) return;
+      const message = el('p', 'more', 'Search unavailable. ');
+      message.setAttribute('role', 'status');
+      const outline = el('a', '', 'Browse Outline');
+      outline.href = new URL('#outline', homeUrl).href;
+      message.append(outline, '.');
+      results.replaceChildren(message);
+    }
     results.hidden = false;
   }
-  input.addEventListener('input', () => { run().catch(() => {}); });
-  input.addEventListener('focus', () => { if (input.value.trim()) results.hidden = false; });
-  input.addEventListener('keydown', (e) => {
+  input.addEventListener('input', run);
+  input.addEventListener('focus', (e) => { if (!ask.contains(e.relatedTarget)) run(); });
+  ask.addEventListener('keydown', (e) => {
     const items = [...results.querySelectorAll('a')];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!items.length) return;
       e.preventDefault();
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      items.forEach((a, k) => a.setAttribute('aria-selected', String(k === active)));
-      items[active].scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter') {
-      const a = items[active] ?? items[0];
-      if (a) { e.preventDefault(); location.href = a.href; }
+      const at = items.indexOf(e.target);
+      const next = e.key === 'ArrowDown' ? at + 1 : (at < 0 ? items.length : at) - 1;
+      (items[next] ?? input).focus();
+    } else if (e.key === 'Enter' && e.target === input) {
+      e.preventDefault();
+      const first = results.querySelector('li a');
+      if (first) first.click();
+      else if (items.length) run();
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       input.value = '';
-      results.hidden = true;
-      results.replaceChildren();
+      dismiss();
+      input.blur();
     }
   });
-  document.addEventListener('click', (e) => { if (!ask.contains(e.target)) results.hidden = true; });
+  ask.addEventListener('focusout', (e) => { if (e.relatedTarget && !ask.contains(e.relatedTarget)) dismiss(); });
+  document.addEventListener('click', (e) => { if (!ask.contains(e.target) || e.target.closest('.more a')) dismiss(); });
 }
 
 /* Folded sets: a place inside a closed folder is opened to, with the folders around it, and a folder it names. */
@@ -273,6 +324,6 @@ if (doc && isChain(location.hash)) {
     holder = item && await openPanel(item, false);
     if (!holder) break;
   }
-  [...doc.querySelectorAll('.panel')].at(-1)?.scrollIntoView({ block: 'start' });
+  if (document.activeElement === document.body) [...doc.querySelectorAll('.panel')].at(-1)?.scrollIntoView({ block: 'start' });
   recordChain();
 }

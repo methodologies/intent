@@ -1,34 +1,65 @@
 ---
 {"id":"description:tests.studio-spec-js"}
 ---
-# Browser tests in Playwright: pixels, saved copies, files and layout
+# Browser tests compare visible pixels with saved and exported work
 
-`studio.spec.js` drives the running studio in Chromium through its visible controls and real pointer drags, and reads the canvas, the autosaved copy, downloads and exported images.
+The 13 tests in `studio.spec.js` drive Pigment through the page in
+Chromium. They examine the canvas, saved project, downloads, history,
+layout and keyboard controls.
 
 ## How it works
 
-Helpers read the autosaved document from browser storage, sample canvas pixels, capture the whole canvas as an image, set the ink through the hex field, drag a tool across document coordinates scaled to the canvas's on-screen box, rename a layer through its field, and read a download's bytes. Each test starts from a fresh page. Tests compare exact pixels against the warm paper and the inks they used, compare whole saved documents before and after, inject storage failures by replacing `Storage.prototype` methods, decode exported PNGs in the page, and save screenshots at desktop size and at 390 by 844 for separate inspection.
+Each test starts on a fresh page. Helpers set ink, rename layers and
+translate document coordinates into positions for mouse drags. The
+tests compare individual pixels, canvas images and saved documents.
+They also read downloaded files, decode PNGs and replace storage
+methods to simulate failed reads and writes.
+
+Screenshots show desktop and 390 × 844 views for separate inspection.
 
 ## Why it is shaped this way
 
-Reading the autosaved copy gives the whole document without reaching into the page's code, and exact pixels show what the artist would see.
+The import test waits for the specific error each file should cause.
+The previous file's error could still be showing while the next read
+is in flight. The oversized file contains a valid project padded with
+whitespace, so a JSON error cannot stand in for the size refusal.
+
+The eyedropper test starts each sample with green ink. A tool that does
+nothing could appear to pick blue with blue already selected. The canvas
+pixel supplies the expected color. A fresh stroke checks the ink as well
+as the fields. Comparing the autosave alone would miss a spurious undo
+step, so the test reads the history count and takes the pending undo and
+redo across the samples.
+
+Reading the saved copy exposes the full document without using
+private page state. Pixel samples can catch a rendering error even
+when that document is correct.
 
 ## What the tests leave unobserved
 
-- No test looks inside a drawn rectangle or ellipse, so a shape painted filled would pass.
-- No test presses L, R, O, F or I, or Ctrl or Command Y; no test types into the hex field while watching the tool, or presses an undo, redo or zoom key in a field.
-- No test blurs the window or loses pointer capture during a drag.
-- After an eyedropper click, a canceled drag and a zoom, the tests compare the autosaved document and never read the history counter, so the three Checks that say the history stays as it was are decided whole by no test.
-- After a refused project, one test undoes and redoes the last edit made before it, and no earlier one.
-- Painting a lower layer is checked against the upper layer's number of marks, not against its marks themselves.
-- At 390 by 844 only the Layer opacity slider is changed from the keyboard.
-- The test of the palette, the native color field, the hex check, erasing a lower layer and the zero-opacity cycle decides no Check whole: each part of it is decided whole by another test, or is a part of a Check that no test decides whole.
-- Exported pixels are sampled with every visible layer at full opacity, so the export's handling of layer opacity is left to the one composition path.
+- The tests inspect shape outlines. They could miss an unwanted
+  fill inside a rectangle or ellipse.
+- They leave L, R, O, F, I and Ctrl or Command with Y untried.
+  They never watch the tool while typing a hex value or try Undo,
+  Redo or zoom keys inside a field.
+- No drag loses focus or pointer capture in these tests. Escape,
+  pointer cancellation and zoom lack a history comparison. The
+  10,000-point boundary is untested here.
+- After a refusal the tests undo and redo only the last edit.
+- After painting on a lower layer, the test compares the number
+  of upper marks. It could miss a changed mark.
+- At 390 × 844 the tests change only Layer opacity by keyboard.
+- The combined palette, color, shortcuts, erasure and opacity test
+  has no separate test link. Other tests establish some results.
+  The remaining observations cover only part of a Check.
+- Export samples use visible layers at full opacity. Verify the
+  shared composition path when judging opacity in a PNG.
 
 ## Relations
 
 - applies behavior:brush-eraser-shapes-paint:tools-paint, "initial desktop, tools, pixel output, one edit, zoom alignment and cancellation"
 - applies behavior:brush-eraser-shapes-paint:marks-under-pointer, "initial desktop, tools, pixel output, one edit, zoom alignment and cancellation"
+- applies behavior:eyedropper-picks-visible-color:eyedropper-no-edit, "eyedropper takes the visible color without editing or losing redo"
 - applies blueprint:one-plain-document-model-owns:gesture-one-edit, "initial desktop, tools, pixel output, one edit, zoom alignment and cancellation"
 - applies behavior:layers-can-added-selected:layer-operations, "overlapping layers: select lower, opacity, visibility, rename, order, delete and undo"
 - applies behavior:edit-changes-only-selected:hidden-layer-refuses, "overlapping layers: select lower, opacity, visibility, rename, order, delete and undo"
@@ -51,25 +82,26 @@ Reading the autosaved copy gives the whole document without reaching into the pa
 
 ## Read against
 
-- tests/studio.spec.js sha256:19eb88a2835a967c
-- behavior:brush-eraser-shapes-paint:tools-paint sha256:f95ac6d013e279cc
-- behavior:brush-eraser-shapes-paint:marks-under-pointer sha256:0cb5776ba53220be
-- blueprint:one-plain-document-model-owns:gesture-one-edit sha256:42287042dd2f2070
-- behavior:layers-can-added-selected:layer-operations sha256:109b5fec34e1a767
-- behavior:edit-changes-only-selected:hidden-layer-refuses sha256:636d17f8e4a34348
-- behavior:last-saved-drawing-comes-back:reload-restores sha256:f7e95223d9f0c7ef
-- behavior:downloaded-project-opens-again:project-roundtrip sha256:890dae3a1979df53
-- behavior:png-export-matches-visible:export-matches-composition sha256:7621ae153dfe64d7
-- blueprint:every-project-read-one-parser:refusal-leaves-saved-copy sha256:1df35e08cb3c07ad
-- behavior:undo-redo-restore-whole-edits:new-edit-drops-redo sha256:6c71e7e4a1cc6fa5
-- behavior:new-open-clear-never-lose:canceled-replacement-changes-nothing sha256:9874337af62b1881
-- behavior:new-open-clear-never-lose:clear-undoable sha256:83b72fd8c4dca81e
-- description:src.index-html:narrow-no-overflow sha256:b4f7d9868c4bb65a
-- behavior:save-indicator-tells-truth:storage-failure-visible sha256:8d1dbf3fd5a9c3bb
-- description:src.index-html:sliders-named sha256:437dbc68a956757e
-- assurance:failure-shown-never-hidden:save-failure-never-hidden sha256:4cdfa613f92da0c0
-- behavior:fill-floods-one-exact-color:fill-selected-layer sha256:c4d27e693a202863
-- behavior:erasing-reveals-what-lies:erase-reveals sha256:4e7731b7230728da
-- behavior:edit-changes-only-selected:edit-one-layer-only sha256:f9ace7d2e550bcb5
-- behavior:new-open-clear-never-lose:replace-undoable sha256:865a97a0d0f9e549
-- blueprint:one-plain-document-model-owns:selection-outside-history sha256:a74d7fea76f519ce
+- tests/studio.spec.js sha256:a6bb8aa854969bef
+- behavior:brush-eraser-shapes-paint:tools-paint sha256:10ba877658c08a8f
+- behavior:brush-eraser-shapes-paint:marks-under-pointer sha256:82c9316a9728e5ce
+- behavior:eyedropper-picks-visible-color:eyedropper-no-edit sha256:3ee533b85ad089bf
+- blueprint:one-plain-document-model-owns:gesture-one-edit sha256:880b1f57f135ea8a
+- behavior:layers-can-added-selected:layer-operations sha256:ac21a64841beea4e
+- behavior:edit-changes-only-selected:hidden-layer-refuses sha256:8cd7a47d5dc500fd
+- behavior:last-saved-drawing-comes-back:reload-restores sha256:2276839a96b15e1e
+- behavior:downloaded-project-opens-again:project-roundtrip sha256:7bb75170fa91ad0d
+- behavior:png-export-matches-visible:export-matches-composition sha256:ab2fa131af7ee862
+- blueprint:every-project-read-one-parser:refusal-leaves-saved-copy sha256:093e821141fdc386
+- behavior:undo-redo-restore-whole-edits:new-edit-drops-redo sha256:2b06d26c3fdd1906
+- behavior:new-open-clear-never-lose:canceled-replacement-changes-nothing sha256:555f1656956aa909
+- behavior:new-open-clear-never-lose:clear-undoable sha256:98dc231445f8f505
+- description:src.index-html:narrow-no-overflow sha256:740e321e28fce4ae
+- behavior:save-indicator-tells-truth:storage-failure-visible sha256:7b5035f95a94a318
+- description:src.index-html:sliders-named sha256:83e304dbad560158
+- assurance:failure-shown-never-hidden:save-failure-never-hidden sha256:7e28beb4faae4c11
+- behavior:fill-floods-one-exact-color:fill-selected-layer sha256:79f84e48f051f9be
+- behavior:erasing-reveals-what-lies:erase-reveals sha256:29cef37055f244f1
+- behavior:edit-changes-only-selected:edit-one-layer-only sha256:2cf62a88dd21f018
+- behavior:new-open-clear-never-lose:replace-undoable sha256:e36e372f58d79d42
+- blueprint:one-plain-document-model-owns:selection-outside-history sha256:3ae228d9709207cb

@@ -6,8 +6,7 @@ import { openProject, argsRefusal, answer, couldNotRead, closing, parts, count, 
 const titleOf = (rec) => rec.title || '(no title)';
 
 /** How a Check is applied: test, judgment, none yet or not stated. */
-export function kindOf(M, check) {
-  if (M.applies.some((a) => a.check === check.id) || check.appliedBy === 'test') return 'test';
+export function kindOf(_M, check) {
   return check.appliedBy || 'not stated';
 }
 export const testsInForce = (M, checkId) => M.applies.filter((a) => a.check === checkId);
@@ -24,8 +23,9 @@ export function listGaps(M) {
     if (k === 'none yet' || k === 'not stated') nothing.push({ id: c.id, why: k });
     else if (c.appliedBy === 'test' && !testsInForce(M, c.id).length) nothing.push({ id: c.id, why: 'test, but no test Description applies it' });
   }
+  const related = new Set(M.edges.map((e) => e.from));
   const lonely = [...M.records.values()]
-    .filter((r) => r.layer === 'description' && !r.live.some((x) => ['serves', 'follows', 'keeps', 'applies'].includes(x.verb)))
+    .filter((r) => r.layer === 'description' && !related.has(r.id))
     .map((r) => r.id).sort(byPath);
   const folders = new Set();
   for (const f of M.code) { const parts = f.split('/'); for (let k = 1; k < parts.length; k++) folders.add(parts.slice(0, k).join('/')); }

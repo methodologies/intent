@@ -3,33 +3,36 @@
 ---
 # A snoozed reminder comes back once, ten minutes later
 
-A person who snoozes a reminder is notified of it again ten minutes later, on
-the same phone, and only once.
+Tap Snooze and the reminder returns once on the same phone, ten minutes
+from the tap.
 
 ## Outcome
 
-Snoozing dismisses the notification and schedules it again for ten minutes
-after the moment of snoozing. The second notification can itself be snoozed.
-If the app is closed when the ten minutes end, the notification arrives when
-the app next starts, marked as late.
+Tapping Snooze dismisses the notification. The phone shows the reminder
+once more, ten minutes after the tap. The person can snooze it again.
+If the app is closed when the ten minutes end, the reminder returns
+when the app next starts, marked as late.
 
 ### Check once-after-ten-minutes
 
-**Claim.** A snoozed reminder notifies exactly once more, ten minutes after
-the snooze.
+**Claim.** With the app running and the todo still open, one snooze
+brings that reminder back once, ten minutes from the tap.
 
-**Holds when.** One notification for that reminder arrives between ten minutes
-and ten minutes five seconds after the snooze, and none follows in the next
-hour. The count, one, comes from this record.
+**Holds when.** After the first alert at 09:00 and a tap at 09:02, the
+next alert for this reminder comes at 09:12. Outcome starts the ten
+minutes at the tap. No further alert follows during the observation.
 
-**Fails when.** It comes back twice, once from the snooze timer and once from
-the original schedule. It never comes back, because snoozing deleted it. It
-comes back at once. Or it comes back on every phone the person is signed in on.
+**Fails when.** The alert comes early, arrives late, never returns or
+returns again without a second tap. Counting from 09:00 would give 09:10.
 
-**Evidence.** A test that fires a reminder, snoozes it, advances the clock by
-an hour, and counts the notifications for that reminder with their times.
+**Evidence.** With no further tap, record notifications by reminder
+from the first alert. Advance the app clock to one millisecond before
+the due time, then to the due time. Compare the count at each step.
+Keep observing for an hour after the return to catch another send.
 
-**Limits.** Says nothing about a snooze taken while the phone is offline.
+**Limits.** The test observes the app clock and notifier. It leaves
+later repeats, display time on a phone, a closed app, another snooze
+and a second phone unexamined.
 
 **Applied by.** test
 
@@ -38,18 +41,26 @@ an hour, and counts the notifications for that reminder with their times.
 - Snoozing one reminder leaves every other reminder as it was.
 - A reminder whose todo is completed during the ten minutes does not come
   back.
-- Decided: a snooze is always ten minutes; there is no setting.
-- Not decided: what a person signed in on two phones sees on the second.
+- The delay is fixed at ten minutes. There is no setting.
+- The team has yet to decide what a person signed in on two phones
+  should see on the second phone.
 
 ### Check others-untouched
 
 **Claim.** Snoozing one reminder changes no other reminder.
 
-**Fails when.** Another reminder of the same person is delayed, dismissed or
-fired by the snooze, as when the snooze reschedules everything that is due.
+**Holds when.** The other reminders keep their own due times and
+delivery state. The one that already fired stays quiet. The one still
+waiting fires once at its original time.
 
-**Evidence.** A test with two reminders due in the same minute, which snoozes
-one and reads the time and the state of the other.
+**Fails when.** A different reminder is delayed, dismissed or sent again,
+as when the snooze reschedules every reminder.
+
+**Evidence.** Let A and B fire together and leave C due later. Record B
+and C before snoozing A and compare them immediately afterwards. Count
+each one's notifications separately through C's original due time.
+
+**Limits.** This leaves the timing of A's return to the Check in Outcome.
 
 **Applied by.** test
 
@@ -59,4 +70,4 @@ one and reads the time and the state of the other.
 
 ## Read against
 
-- assurance:no-reminder-shown-set-ever-lost sha256:22886c42f99a4373
+- assurance:no-reminder-shown-set-ever-lost sha256:caa71d4ad70a959e

@@ -5,7 +5,8 @@ import { LAYERS, recordOfCheck, layerOf } from './ids.mjs';
 import { readProjectText } from './project-file.mjs';
 import { linkRecords } from './project.mjs';
 import { VERB_TARGET } from './record.mjs';
-import { git, short7, NO_GIT } from './git.mjs';
+import { checkSection, sectionOf, sectionNumber } from './context.mjs';
+import { git, short7, NO_GIT, changeReadError } from './git.mjs';
 import { gitChange } from './change.mjs';
 import { recordLine } from './render.mjs';
 import { printDiagnostic } from './diagnostics.mjs';
@@ -14,8 +15,13 @@ import { readBytes } from './fsx.mjs';
 
 /** Intent as git holds it at a commit, read without the rules that look at the working tree. */
 export function readAtBase(root, base) {
-  const prefix = git(root, ['rev-parse', '--show-prefix']).out.trim();
-  const listing = git(root, ['ls-tree', '-r', '-z', '--full-tree', base, '--', prefix || '.']).out.split('\0').filter(Boolean);
+  // Only the line ending belongs to Git. Leading whitespace belongs to the project path.
+  const where = git(root, ['rev-parse', '--show-prefix']);
+  if (where.code !== 0) return { refusal: changeReadError('the project prefix') };
+  const prefix = where.out.replace(/\n$/, '');
+  const tree = git(root, ['--literal-pathspecs', 'ls-tree', '-r', '-z', '--full-tree', base, '--', prefix || '.']);
+  if (tree.code !== 0) return { refusal: changeReadError('the project files at the base') };
+  const listing = tree.out.split('\0').filter(Boolean);
   const files = new Set(), dirs = new Set(['.']), links = new Set();
   for (const entry of listing) {
     const tab = entry.indexOf('\t'), [mode] = entry.slice(0, tab).split(' '), full = entry.slice(tab + 1);
@@ -27,7 +33,18 @@ export function readAtBase(root, base) {
     const parts = rel.split('/');
     for (let k = 1; k < parts.length; k++) dirs.add(parts.slice(0, k).join('/'));
   }
-  const show = (rel) => { const r = git(root, ['show', `${base}:${prefix}${rel}`]); return r.code === 0 ? r.bytes : null; };
+  // Read a listed file at most once for this comparison, including test files shared by several ties.
+  const cache = new Map();
+  let failure;
+  const show = (rel) => {
+    if (!files.has(rel) || failure) return null;
+    if (!cache.has(rel)) {
+      const r = git(root, ['show', `${base}:${prefix}${rel}`]);
+      if (r.code !== 0) { failure = changeReadError(`${rel} at the base`); return null; }
+      cache.set(rel, r.bytes);
+    }
+    return cache.get(rel);
+  };
   const D = [];
   const hasProject = files.has('intent/intent.json');
   const pf = hasProject ? readProjectText(show('intent/intent.json') ?? Buffer.alloc(0), path.basename(root)) : null;
@@ -37,6 +54,7 @@ export function readAtBase(root, base) {
     return parts[0] === 'intent' && LAYERS.includes(parts[1]) && parts.length > 2 && f.endsWith('.md') && !parts.slice(1).some((c) => c.startsWith('.'));
   }).sort(byPath);
   const linked = linkRecords(recordFiles, { check: false, bytes: show, isFile: (p) => files.has(p), isDir: (p) => dirs.has(p) }, D);
+  if (failure) return { refusal: failure };
   return { project: pf?.project ?? null, ...linked, diagnostics: D, bytes: show };
 }
 
@@ -80,11 +98,20 @@ function recordChanges(was, now) {
   }
   for (const name of a.keys()) if (!b.has(name)) items.push({ kind: 'section', name, change: 'removed' });
   const ca = new Map(was.checks.map((c) => [c.slug, c])), cb = new Map(now.checks.map((c) => [c.slug, c]));
-  const changedChecks = [];
+  const changedChecks = [], reconsider = [];
+  const prose = (r, c) => sectionOf(r, c)?.lines.map((l) => l.text.trimEnd()).filter(Boolean).join('\n') ?? '';
   for (const [slug, c] of cb) {
     if (!ca.has(slug)) { items.push({ kind: 'check', slug, id: c.id, change: 'added' }); changedChecks.push(c.id); continue; }
     const fields = FIELDS.filter(([k]) => ca.get(slug)[k] !== c[k]).map(([key, label]) => ({ key, label, was: ca.get(slug)[key], now: c[key] }));
     if (fields.length) { items.push({ kind: 'check', slug, id: c.id, change: 'changed', fields }); changedChecks.push(c.id); }
+    else {
+      const prior = ca.get(slug), before = checkSection(was, prior), after = checkSection(now, c);
+      if (before === after && sectionNumber(was, prior) !== sectionNumber(now, c)) {
+        reconsider.push({ id: c.id, was: `${before} (section ${sectionNumber(was, prior)})`, now: `${after} (section ${sectionNumber(now, c)})` });
+      } else if (before !== after || was.title !== now.title || was.summary !== now.summary || prose(was, prior) !== prose(now, c)) {
+        reconsider.push({ id: c.id, was: before, now: after });
+      }
+    }
   }
   const removedChecks = [...ca.keys()].filter((slug) => !cb.has(slug)).map((slug) => ca.get(slug).id);
   for (const id of removedChecks) items.push({ kind: 'check', slug: id.slice(id.lastIndexOf(':') + 1), id, change: 'removed' });
@@ -93,7 +120,7 @@ function recordChanges(was, now) {
   for (const t of ra) if (!rb.includes(t)) items.push({ kind: 'relation', change: 'removed', text: t });
   const stampOf = (r) => `${r.hasReadAgainst}\n${r.readAgainst.map((x) => `${x.source} ${x.hash}`).join('\n')}`;
   if (stampOf(was) !== stampOf(now)) items.push({ kind: 'stamp' });
-  return { items, meaningChanged: was.meaningHash !== now.meaningHash, changedChecks, removedChecks };
+  return { items, meaningChanged: was.meaningHash !== now.meaningHash, changedChecks, removedChecks, reconsider };
 }
 
 /** One item of a record's changes as Review prints it: its lines, before Review's indent. */
@@ -136,16 +163,20 @@ export function reviewOf({ cwd, base, index = true }) {
   if (p.refusal) return { refusal: p.refusal };
   const { root, M } = p;
   const c = gitChange(M, base);
+  const retry = (failure) => ({ refusal: refuse(failure, 'Restore the git comparison and run intent review again.') });
+  if (c.refusal?.code === 'CHANGE_READ') return retry(c.refusal);
   if (c.refusal) return { refusal: refuse(c.refusal, NO_GIT.has(c.refusal.code) ? 'Review compares in git: run it in a git working tree that tracks the project.' : 'Name the state to compare with: intent review --base REV.') };
   const B = readAtBase(root, c.base);
+  if (B.refusal) return retry(B.refusal);
   // The records that would have an edge to a record that is gone, were it there: each record now whose relation names it as the edge's end,
   // and each Behavior now that its own `bounds` lines named at the base, since that edge runs from the Behavior to the Assurance.
   const naming = (id) => {
     const was = B.records.get(id), out = new Set();
     for (const r of M.records.values()) {
       for (const x of r.relations) {
-        if (x.verb === 'applies' ? !r.folder && recordOfCheck(x.target) === id && B.checks.has(x.target)
-          : x.target === id && VERB_TARGET[x.verb] === was.layer && x.verb !== 'bounds') out.add(r.id);
+        if (x.verb === 'applies' || x.verb === 'selects') {
+          if ((x.verb === 'selects' ? r.folder : !r.folder) && recordOfCheck(x.target) === id && B.checks.has(x.target)) out.add(r.id);
+        } else if (x.target === id && VERB_TARGET[x.verb] === was.layer && x.verb !== 'bounds') out.add(r.id);
       }
     }
     for (const x of was.relations) if (x.verb === 'bounds' && M.records.get(x.target)?.layer === 'behavior') out.add(x.target);
@@ -169,17 +200,18 @@ export function reviewOf({ cwd, base, index = true }) {
   const removed = removedIds.map((id) => ({ id, rec: B.records.get(id), relatedFrom: naming(id) }));
   const changed = changedIds.map((id) => {
     const was = B.records.get(id), now = M.records.get(id), ch = recordChanges(was, now);
-    judge.push(...ch.changedChecks);
+    const relevant = [...ch.changedChecks, ...ch.reconsider.map((x) => x.id)];
+    judge.push(...relevant);
+    const checksTouched = new Set([...relevant, ...ch.removedChecks]);
     let readAgainstIt = [];
-    if (ch.meaningChanged || ch.changedChecks.length || ch.removedChecks.length) {
-      const touched = new Set([id, ...ch.changedChecks, ...ch.removedChecks]);
+    if (ch.meaningChanged || checksTouched.size) {
+      const touched = new Set([id, ...checksTouched]);
       readAgainstIt = sortIds([...M.records.values()].filter((r) => r.readAgainst.some((x) => touched.has(x.source))).map((r) => r.id));
     }
-    const checksTouched = new Set([...ch.changedChecks, ...ch.removedChecks]);
     const appliedBy = sortIds(new Set([...B.applies, ...M.applies].filter((a) => checksTouched.has(a.check)).map((a) => a.by)));
     return { id, was, now, ...ch, readAgainstIt, relatedFrom: relatedFrom(id), appliedBy };
   });
-  const dangling = M.diagnostics.filter((d) => d.code === 'RELATION_TARGET_MISSING' || d.code === 'APPLIES_CHECK_MISSING');
+  const dangling = M.diagnostics.filter((d) => d.code === 'RELATION_TARGET_MISSING' || d.code === 'APPLIES_CHECK_MISSING' || d.code === 'SELECTS_CHECK_MISSING');
   // A Discipline comes from a Pack as released: the project neither wrote it nor may change it, so its Checks ask no judge here.
   const judged = [...new Set(judge)].filter((x) => M.checks.has(x) && layerOf(x) !== 'discipline');
   const files = [...addedIds, ...changedIds].map((id) => M.records.get(id).file);
@@ -207,6 +239,7 @@ export function review({ cwd, base }) {
     lines.push('Changed:');
     for (const x of r.changed) {
       lines.push(`  ${recordLine(x.now)}`, ...x.items.flatMap(changeLines).map((l) => `    ${l}`));
+      for (const c of x.reconsider) lines.push(`    reconsider ${c.id}: ${c.was === c.now ? `context changed for "${c.now}"` : `"${c.was}" -> "${c.now}"`}`);
       if (x.readAgainstIt.length) lines.push(`    read against it: ${x.readAgainstIt.join(', ')}`);
       if (x.relatedFrom.length) lines.push(`    related from: ${x.relatedFrom.join(', ')}`);
       if (x.appliedBy.length) lines.push(`    applied by: ${x.appliedBy.join(', ')}`);

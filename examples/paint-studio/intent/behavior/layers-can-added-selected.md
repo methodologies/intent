@@ -1,41 +1,51 @@
 ---
 {"id":"behavior:layers-can-added-selected"}
 ---
-# Layers can be added, selected, renamed, reordered, hidden, faded and deleted
+# Organizing a drawing in layers
 
-The artist organizes the drawing in up to eight layers and changes each layer's place, name, visibility and opacity.
+The artist can add, select, rename, reorder, hide, fade and delete
+layers. The drawing can have one to eight layers.
 
 ## Outcome
 
-Layers are listed topmost first. The artist adds a layer, selects one by its thumbnail, renames it in place, moves it up or down, hides and shows it, sets its opacity from 0 to 100 percent, and deletes it. Each change shows in the composed drawing at once, and each but selecting is an edit that can be undone. With red on a lower layer and blue over it on an upper layer, hiding the upper layer shows the red.
+The list shows the top layer first. Select a layer by its thumbnail.
+Rename it in place, move it up or down, hide or show it, adjust its
+opacity from 0 to 100 percent or delete it. Each change takes effect
+immediately. Each operation except selection is undoable.
+
+Hiding a blue layer above a red stroke reveals the red. Selecting the
+lower layer directs new marks there without reordering either layer.
 
 ## Edge cases
 
-- The last layer cannot be deleted: a drawing always has one.
-- At eight layers no layer can be added.
-- A layer at 0 percent opacity shows nothing but keeps its paint, and shows it again at 100 percent.
+- The studio disables deletion of the last layer.
+- The artist cannot add a ninth layer.
+- Reducing opacity to zero keeps the paint. Raising it to 100 percent
+  makes the paint visible again.
 
 ### Check layer-operations
 
-**Claim.** With two overlapping colored layers, selecting, hiding and showing,
-opacity, reordering and deleting each change the composed result as described,
-renaming changes the layer's name, and the last layer cannot be deleted.
+**Claim.** Layer controls change the selected layer, its name and the
+composition as requested. The last layer cannot be deleted.
 
-**Holds when.** The lower layer is selected and the upper one hidden, so a
-renderer that always paints the top layer cannot pass.
+**Holds when.** The list reflects both new names. Visibility, order and
+opacity explain the color at an overlap. A new stroke lands on the
+selected layer. Deletion leaves the other layer and Undo restores both.
 
-**Fails when.** An operation leaves the composition as it was, or the last
-layer can be deleted.
+**Fails when.** A control changes the wrong layer, a hidden layer still
+contributes color, the artist loses paint after restoring a layer or
+the last layer can be deleted.
 
-**Evidence.** A browser test that renames two layers and from then on finds
-their controls by the new names. It paints one color on the lower layer and
-another on the upper at the same place, and reads that pixel after each step:
-the upper color, the blend at half opacity, the lower color with the upper
-layer hidden, the lower color after the upper layer is moved down, the blend
-again after it is moved up. It selects the lower layer, paints, and reads the
-stroke's pixel and that the upper layer still holds one mark. It deletes a
-layer, compares the autosaved document after Undo with the one from before,
-redoes, and reads that Delete layer is disabled.
+**Evidence.** Rename two layers and draw blue above red. Sample the
+overlap at full and half opacity, hide the blue and look for red.
+Select the lower layer and paint away from the overlap. Inspect the
+stroke and the upper mark count. Show blue, move it below red and back.
+Look for red, then the blend. Delete a layer, undo and compare the
+whole drawing with the saved copy. Redo and check that Delete layer
+is disabled.
+
+**Limits.** The upper mark count alone could hide an edit to a mark.
+The selected-layer Behavior covers that separately.
 
 **Applied by.** test
 

@@ -9,6 +9,7 @@ export const CSP = "default-src 'none'; style-src 'self'; script-src 'self'; con
 const NOT_CHECKED = {
   intent: ['whether a record says what you want', 'whether a relation is true', 'whether a Check would fail a wrong program'],
   gaps: ['what records mean', 'whether a Check is strong', 'whether a reread recorded by a stamp happened'],
+  change: ['whether the change satisfies this Check'],
   reports: ['whether a report is true, or who judged'],
 };
 const stamp = (d) => d.toISOString().slice(0, 16).replace('T', ' ');
@@ -141,7 +142,7 @@ ${p.disciplines.length ? `<ul class="items">${p.disciplines.map(item).join('\n')
     ? p.applies.map((x) => `<code>${esc(x)}</code>`).join(', ') : 'nowhere'}</span>`)), ...loose.map((f) => pack(f, `<span class="path">${esc(f.name)}</span>`))];
   const disciplines = set('discipline', m.recordsOf(M, 'discipline').length,
     packItems.length ? `<ul class="items">${packItems.join('\n')}</ul>` : '<p class="says none">No Pack is adopted.</p>');
-  return `<div class="sets" data-sets>
+  return `<div class="sets" data-sets id="outline">
 ${list('behavior')}
 ${list('assurance')}
 ${list('blueprint')}
@@ -157,6 +158,8 @@ ${sets(ctx, '')}
 </div>` });
 }
 
+const checkViewLink = (up, id, view, label) => `<a class="says" href="${up}_/${view}/check/${esc(id)}/" aria-label="${label} for ${esc(id)}">${label}</a>`;
+
 /** A Check drawn where it is written: its slug and ID, its parts, and how it is applied. */
 function checkHtml(ctx, up, rec, b) {
   const { M } = ctx;
@@ -164,13 +167,16 @@ function checkHtml(ctx, up, rec, b) {
   const parts = [['Claim', c.claim], ['Holds when', c.holdsWhen], ['Fails when', c.failsWhen], ['Evidence', c.evidence], ['Limits', c.limits]]
     .filter(([, v]) => v).map(([label, v]) => `<dt>${label}</dt><dd>${inline(v, opts)}</dd>`);
   const how = m.howApplied(M, c);
+  const test = (t) => `<a href="${up}${m.recordHref(t.by)}">${esc(t.path)}</a> "${esc(t.test)}"${t.drift.length
+    ? mark('red', `May be out of date: ${t.drift.join('; ')}`) : ''}`;
   const applied = how.ties.length
-    ? `<span class="says">test: ${how.ties.map((t) => `<a href="${up}${m.recordHref(t.by)}">${esc(t.path)}</a> "${esc(t.test)}"`).join('; ')}</span>`
+    ? `<span class="says">test: ${how.ties.map(test).join('; ')}</span>`
     : `${c.appliedBy === null && b.appliedWritten ? `${esc(b.appliedWritten)} ` : ''}<span class="${how.attend ? 'red' : 'says'}">${esc(how.words)}</span>`;
+  const views = ctx.served ? ` ${checkViewLink(up, c.id, 'review', 'Changed paths')} ${checkViewLink(up, c.id, 'reports', 'Reports')}` : '';
   const stray = b.stray.length ? `<div class="unread">${faultList(b.faults)}<pre>${esc(b.stray.join('\n'))}</pre></div>` : '';
   return `<section class="check" id="check-${esc(c.slug)}">
 <h3 class="check-head"><span class="cap">Check</span> <span class="slug">${esc(c.slug)}</span></h3>
-<p class="id"><code class="select">${esc(c.id)}</code></p>
+<p class="id check-links"><code class="select">${esc(c.id)}</code>${views}</p>
 <dl class="parts">
 ${parts.join('\n')}
 <dt>Applied by</dt><dd>${applied}</dd>
@@ -213,19 +219,25 @@ function marginHtml(ctx, up, rec) {
   const g = m.marginOf(M, rec);
   const opens = (it) => `<a class="opens${it.mono ? ' mono' : ''}" href="${up}${m.recordHref(it.id)}" data-open="${esc(it.id)}">${esc(it.name)}</a>`;
   const group = (title, inner) => `<section class="group"><h2 class="cap">${title}</h2>${inner}</section>`;
+  const groups = [];
   if (rec.layer === 'discipline') {
-    return group('Pack', g.pack ? `<p><a href="${home(up)}#pack-${esc(g.pack.name)}">${esc(g.pack.name)}${g.pack.version ? ` ${esc(g.pack.version)}` : ''}</a></p>`
-      : '<p class="says none">none</p>')
-      + group('Where it applies', g.applies.length ? `<ul>${g.applies.map((x) => `<li><code>${esc(x)}</code></li>`).join('')}</ul>` : '<p class="says none">nowhere</p>')
-      + group("The project's own rule", g.rules.length ? `<ul>${g.rules.map((it) => `<li>${opens(it)}</li>`).join('')}</ul>` : '<p class="says none">none</p>');
+    groups.push(group('Pack', g.pack ? `<p><a href="${home(up)}#pack-${esc(g.pack.name)}">${esc(g.pack.name)}${g.pack.version ? ` ${esc(g.pack.version)}` : ''}</a></p>`
+      : '<p class="says none">none</p>'),
+      group('Where it applies', g.applies.length ? `<ul>${g.applies.map((x) => `<li><code>${esc(x)}</code></li>`).join('')}</ul>` : '<p class="says none">nowhere</p>'),
+      group("The project's own rule", g.rules.length ? `<ul>${g.rules.map((it) => `<li>${opens(it)}</li>`).join('')}</ul>` : '<p class="says none">none</p>'));
   }
+  const check = (c) => {
+    const slug = `<a href="${up}${m.checkHref(M, c.id)}"><span class="slug">${esc(c.slug)}</span></a>`;
+    if (c.glob !== undefined) return `<li>${slug} for <code>${esc(c.glob)}</code></li>`;
+    return `<li>${slug} "${esc(c.test)}"${c.inForce ? '' : mark('red', 'not in force') + faultList(c.faults)}</li>`;
+  };
   const item = (it) => {
     if (it.text !== undefined) return `<li><span class="path">${esc(it.text)}</span></li>`;
-    const ties = (it.ties ?? []).length ? `<ul class="ties">${it.ties.map((t) => `<li><span class="slug">${esc(t.slug)}</span> "${esc(t.test)}"${t.missing
-      ? mark('red', t.missing) : ''}</li>`).join('')}</ul>` : '';
-    return `<li>${opens(it)}${ties}</li>`;
+    const name = it.id === rec.id ? `<span class="path">${esc(it.name)}</span>` : opens(it);
+    const checks = it.checks?.length ? `<ul class="${it.checks[0].glob === undefined ? 'ties' : 'selections'}">${it.checks.map(check).join('')}</ul>` : '';
+    return `<li>${name}${checks}</li>`;
   };
-  const groups = g.groups.map((x) => group(x.title, x.phrases.length
+  for (const x of g.groups) groups.push(group(x.title, x.phrases.length
     ? x.phrases.map((p) => `<p class="phrase says">${esc(p.phrase)}</p>${p.items.length ? `<ul>${p.items.map(item).join('')}</ul>` : ''}`).join('')
     : '<p class="says none">none</p>'));
   if (g.notLinked.length) groups.push(group('Not linked', `<ul>${g.notLinked.map((x) => `<li><code>${esc(x.text)}</code>${x.faults.length ? faultList(x.faults) : ''}</li>`).join('')}</ul>`));
@@ -302,6 +314,8 @@ ${rec.relations.length ? `<ul class="says">${rec.relations.map((x) => `<li><code
 <p class="says">at the base, ${esc(rec.file)}</p>${relatedFrom.length ? `<p class="says">related from: ${ids(relatedFrom)}</p>` : ''}</div>`).join('\n')}</div></section>`);
     if (r.changed.length) sec.push(`<section class="set"><div class="set-head"><h2 class="cap">Changed</h2><p class="count says">${r.changed.length}</p></div><div class="set-body">${r.changed.map((x) => `<div class="change">${head(x.now, 'changed')}
 ${x.items.map((it) => changeItem(it, up, x.now)).join('\n')}
+${x.reconsider.map(({ id, was, now }) => `<p class="says"><span class="red">Reconsider</span> <a href="${up}${m.checkHref(M, id)}">${esc(id)}</a> · ${was === now
+    ? `context changed for "${esc(now)}"` : `moved from section "${esc(was)}" to "${esc(now)}"`}. The Check's fields are unchanged.</p>`).join('\n')}
 ${x.readAgainstIt.length ? `<p class="says">read against it: ${ids(x.readAgainstIt)}</p>` : ''}
 ${x.relatedFrom.length ? `<p class="says">related from: ${ids(x.relatedFrom)}</p>` : ''}
 ${x.appliedBy.length ? `<p class="says">applied by: ${ids(x.appliedBy)}</p>` : ''}</div>`).join('\n')}</div></section>`);
@@ -338,14 +352,64 @@ function changeItem(it, up, rec) {
   return '<p class="blue">stamp rewritten</p>';
 }
 
-export function reportsPage(ctx, r) {
-  const up = '../../';
-  const rows = r.kept.map((k) => `<li><a class="name" href="${up}_/reports/${esc(k.name)}/">${esc(k.name)}</a><p class="says">kept ${esc(k.h.kept)}: ${k.h.paths.length} ${k.h.paths.length === 1 ? 'path' : 'paths'} ${k.h.given ? 'given'
-    : `since ${esc(k.h.base ? k.h.base.slice(0, 7) : 'its base')}`}, revision ${esc(k.h.revision ? k.h.revision.slice(0, 7) : 'none')}${k.h.codeMoved ? '; the code moved after its form was made' : ''}</p></li>`);
-  return page({ ctx, up, title: `Reports · ${ctx.name}`, current: 'reports', notChecked: NOT_CHECKED.reports, body: `<div class="home">
+/** The same paths, reasons and commands given to a judge. Keep the whole change visible even without a match. */
+export function changedPathsPage(ctx, id, change) {
+  const up = '../../../../';
+  const section = (title, body) => `<section class="set"><div class="set-head"><h2 class="cap">${title}</h2></div><div class="set-body">${body}</div></section>`;
+  const list = (items) => items.length ? `<ul class="says">${items.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : '<p class="says none">none</p>';
+  const command = (text) => `<p class="command"><code class="select">${esc(text)}</code></p>`;
+  let body;
+  if (change.refusal) {
+    body = `<pre class="says refusal">${esc(change.refusal.text)}</pre>`;
+  } else {
+    const { base, paths, reasons, focused, allPaths, whole, untracked } = change;
+    const focus = focused
+      ? `${list(paths)}<h3 class="cap">Why</h3>${list(reasons)}${command(focused)}`
+      : `<p class="says none">${allPaths.length ? 'No changed path brings this Check.' : 'No paths changed since this base.'}</p>`;
+    body = `<p class="says lead">Since <code>${esc(base.slice(0, 7))}</code></p>
+<div class="sets">
+${section('The change it bears on', focus)}
+${section('The whole change', list(allPaths) + command(whole))}
+${section('Untracked files', list(untracked) + (untracked.length ? '<p class="says">Read these files as they are. Git diff omits untracked files.</p>' : ''))}
+</div>`;
+  }
+  return page({ ctx, up, title: `Changed paths for ${id} · ${ctx.name}`, current: 'review', notChecked: NOT_CHECKED.change, body: `<div class="home changed-paths">
+<h1>Changed paths</h1>
+<p class="id check-links"><code class="select">${esc(id)}</code> ${currentCheck(ctx.M, up, id)} ${checkViewLink(up, id, 'reports', 'Reports')}</p>
+${body}
+</div>` });
+}
+
+/** Comparisons in the kept header end at submission. The current project supplies only the link back to a Check. */
+function changeWarnings(h) {
+  const warnings = [];
+  if (h.codeMoved) warnings.push('The code moved after the form was made. These results describe the earlier change.');
+  return warnings;
+}
+
+function reportWarnings(h, check) {
+  const warnings = changeWarnings(h);
+  for (const id of h.changedChecks) {
+    if (!check || check === id) warnings.push(`Warning: the basis for ${id} changed between preparation and submission. Read the result against the original claim.`);
+  }
+  return warnings.length ? faultList(warnings) : '';
+}
+
+function currentCheck(M, up, id) {
+  const href = m.checkHref(M, id);
+  return href ? `<a class="says" href="${up}${href}">Current Check</a>` : '<span class="red">Current Check unavailable</span>';
+}
+
+export function reportsPage(ctx, r, check) {
+  const up = check ? '../../../../' : '../../';
+  const rows = r.kept.map(({ name, h }) => `<li><a class="name" href="${up}_/reports/${esc(encodeURIComponent(name))}/${check ? `#check-${esc(check)}` : ''}">${esc(name)}</a>
+<p class="says">kept ${esc(h.kept)}: ${esc(m.L.count(h.paths.length, 'path'))} ${h.given ? 'given'
+    : `since ${esc(h.base ? h.base.slice(0, 7) : 'its base')}`}, revision ${esc(h.revision ? h.revision.slice(0, 7) : 'none')}</p>${reportWarnings(h, check)}</li>`);
+  return page({ ctx, up, title: `Reports${check ? ` for ${check}` : ''} · ${ctx.name}`, current: 'reports', notChecked: NOT_CHECKED.reports, body: `<div class="home">
 <h1>Reports</h1>
+${check ? `<p class="id"><code class="select">${esc(check)}</code> ${currentCheck(ctx.M, up, check)}</p>` : ''}
 <p class="says lead">Each report is one agent's account of its change, and nothing adds them up.</p>
-${rows.length ? `<ul class="items reports">${rows.join('\n')}</ul>` : '<p class="says none">No report is kept.</p>'}
+${rows.length ? `<ul class="items reports">${rows.join('\n')}</ul>` : `<p class="says none">${check ? 'No kept report matches this Check.' : 'No report is kept.'}</p>`}
 ${r.unreadable.length ? `<ul class="says">${r.unreadable.map((x) => `<li><span class="red">could not read</span> ${esc(x)}</li>`).join('')}</ul>` : ''}
 ${r.forms ? `<p class="says">Not listed: ${r.forms} ${r.forms === 1 ? 'unkept form' : 'unkept forms'} in intent/.reports/, which ${r.forms === 1 ? 'is' : 'are'} no account.</p>` : ''}
 </div>` });
@@ -353,18 +417,41 @@ ${r.forms ? `<p class="says">Not listed: ${r.forms} ${r.forms === 1 ? 'unkept fo
 
 export function reportPage(ctx, k) {
   const up = '../../../';
-  const { M } = ctx;
-  const blocks = k.body.blocks.map((b) => `<section class="check report-block">
-<h3 class="check-head">${M.checks.has(b.check) ? `<a href="${up}${m.checkHref(M, b.check)}"><code>${esc(b.check)}</code></a>` : `<code>${esc(b.check)}</code>`}</h3>
-<dl class="parts"><dt>Result</dt><dd>${esc(b.result ?? '(not read)')}</dd><dt>Applied by</dt><dd>${esc(b.appliedBy)}</dd><dt>Evidence</dt><dd>${esc(b.evidence)}</dd><dt>Judged by</dt><dd>${esc(b.judgedBy)}</dd></dl>
-</section>`);
+  const { h, body } = k;
+  const warning = changeWarnings(h).join(' ');
+  const reminder = warning ? `<p class="red report-note"><a href="#report">${esc(warning)}</a></p>` : '';
+  const blocks = Array.from(m.reportEntries(k), ({ id, block: b, original, basisChanged, judgment }) => {
+    return `<section class="check report-block" id="check-${esc(id)}">
+<h2 class="check-head"><code>${esc(id)}</code> ${currentCheck(ctx.M, up, id)}</h2>
+${reminder}
+${basisChanged ? `<p class="red">Warning: this Check's basis changed between preparation and submission.</p>` : ''}
+<dl class="parts">
+<dt>Original claim</dt><dd>${esc(original.claim)}</dd><dt>Basis</dt><dd><code class="select">${esc(original.hash)}</code></dd>
+<dt>Result</dt><dd>${esc(b?.result ?? '(not read)')}</dd>
+${b ? `<dt>Applied by</dt><dd>${esc(b.appliedBy)}</dd><dt>Evidence</dt><dd>${esc(b.evidence)}</dd>` : ''}
+${judgment ? `<dt>Judged by</dt><dd>${esc(b.judgedBy)}</dd>` : ''}
+</dl>
+</section>`;
+  });
   const handed = ['Tests that apply Checks', 'Intent that looked missing, wrong or unclear'].map((sub) => `<section class="set"><div class="set-head"><h2 class="cap">${sub}</h2></div>
-<div class="set-body">${(k.body.handingOn[sub] ?? []).length ? `<ul class="items">${k.body.handingOn[sub].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="says none">none</p>'}</div></section>`);
-  return page({ ctx, up, title: `Report ${k.name} · ${ctx.name}`, current: 'reports', notChecked: NOT_CHECKED.reports, body: `<div class="home">
+<div class="set-body">${(body.handingOn[sub] ?? []).length ? `<ul class="items">${body.handingOn[sub].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="says none">none</p>'}</div></section>`);
+  return page({ ctx, up, title: `Report ${k.name} · ${ctx.name}`, current: 'reports', notChecked: NOT_CHECKED.reports, body: `<div class="home report" id="report">
 <p class="kind cap">Kept report</p>
 <h1>${esc(k.name)}</h1>
 <p class="says lead">One agent's account of one change. Nothing here says that a Check passes.</p>
-<p class="says">kept ${esc(k.h.kept)}; revision ${esc(k.h.revision ?? 'none')}; ${k.h.given ? 'paths given' : `since ${esc(k.h.base ?? 'its base')}`}: ${k.h.paths.map((p) => `<code>${esc(p)}</code>`).join(', ')}</p>
+${reportWarnings(h)}
+<dl class="parts report-header">
+<dt>Form format</dt><dd>${h.version}</dd>
+<dt>Made</dt><dd>${esc(h.made)}</dd>
+<dt>Kept</dt><dd>${esc(h.kept)}</dd>
+<dt>Revision</dt><dd>${esc(h.revision ?? 'none')}</dd>
+<dt>Base</dt><dd>${h.given ? 'paths given' : esc(h.base ?? 'none')}</dd>
+${h.uncommitted === null ? '' : `<dt>Uncommitted work</dt><dd>${h.uncommitted ? 'yes' : 'no'}</dd>`}
+<dt>Paths</dt><dd>${h.paths.map((p) => `<code>${esc(p)}</code>`).join(', ') || 'none'}</dd>
+<dt>Change when made</dt><dd><code class="select">${esc(h.change)}</code></dd>
+<dt>When kept</dt><dd>${h.codeMoved ? `<code class="select">${esc(h.changeWhenKept)}</code>` : 'unchanged'}</dd>
+<dt>Checks</dt><dd>${h.checks.map((id) => `<a href="#check-${esc(id)}">${esc(id)}</a>`).join(', ') || 'none'}</dd>
+</dl>
 ${blocks.join('\n')}
 <h2 class="cap handing">Handing on</h2>
 <div class="sets">${handed.join('\n')}</div>
@@ -372,40 +459,45 @@ ${blocks.join('\n')}
 }
 
 const WORDS = [
-  ['Behavior', 'One outcome that a person or a system obtains from the software, under the conditions it names.'],
-  ['Assurance', 'One quality the software must have, in its performance, reliability, security, privacy, accessibility, compatibility or compliance. It applies to the Behaviors it is related to, or to the whole product.'],
-  ['Blueprint', 'One agreement about structure: the decision, what it serves, what was rejected, and the cost accepted.'],
-  ['Description', 'How one unit of code works now, placed at the mirror of the code it explains.'],
-  ['Discipline', "One practice, from a Pack: a set of Disciplines released under a name and a version, which the project adopted as released."],
-  ['Check', 'A claim about the software that can be shown false, written inside the record whose meaning it protects.'],
-  ['Relation', 'A line a record writes to name a record it relates to. It is written once, and read both ways.'],
-  ['applies', "The line in the Description of a test file that ties one test to one Check. It is in force while the test's name occurs in that file."],
-];
-const MOVES = [
-  ['An underlined name', 'goes to the page of what it names.'],
-  ['▸ A name in a margin', 'opens that record in a panel over the page, with its own margin, whose names open panels within it. Close or Escape closes it and brings you back to the name. Without the script, it goes there.'],
-  ['▸ A folder', 'in a set of more than 40 items, opens and closes what the folder holds. Closed, it says how many it holds and each red mark inside it, with how many carry it.'],
-  ['Gaps', 'lists the work nobody has done, as intent gaps finds it, and what intent drift finds; and, when intent validate finds a fault, every fault.'],
-  ['Review', 'shows what changed in the intent since the base, as intent review finds it. Only on your machine.'],
-  ['Reports', 'lists the reports agents kept, each one agent\'s account of its change. Only on your machine.'],
-  ['Outline', 'lays Home over the page: every Behavior, Assurance, Blueprint and code file, and last the Disciplines.'],
-  ['Search', 'ranks the records by the words typed, as intent search does. A record ID, a Check ID or a code path goes straight there.'],
-  ['An ID', 'is selected whole by one click, to hand to an agent.'],
-];
-const MARKS = [
-  ['may be out of date', 'a source of the record changed since it was last read against it.'],
-  ['no Check', 'a Behavior or Assurance with no Check.'],
-  ['test: none named yet', 'a Check applied by a test, with no test named in force.'],
-  ['nothing explains it', 'code no Description explains.'],
-  ['Not linked', 'a relation that is not linked, with what Validate says of it. Intent does not follow it.'],
-  ['bounds the whole product', 'an Assurance that applies to everything.'],
-  ['added, changed, removed', 'what Review finds since the base, on Review.'],
-  ['Validate:', 'over every page when intent validate finds a fault: how many errors and warnings, going to the list on Gaps.'],
-  ['Before', 'what a changed part said at the base.'],
+  ['Behavior', 'What a person or another system can expect to happen under stated conditions.'],
+  ['Assurance', 'A quality the software must preserve, such as reliability, performance or privacy. It covers specified Behaviors or the whole product.'],
+  ['Blueprint', 'An agreement about structure. It records the decision, its purpose, rejected alternatives and the cost people accepted.'],
+  ['Description', 'How a unit of code works today. Its location mirrors the file or folder it explains.'],
+  ['Discipline', 'A practice with a scope and exceptions. The project adopts a named release of a collection of practices called a Pack.'],
+  ['Check', 'A claim that an observation can refute. It appears in the section that gives the reason for it.'],
+  ['Relation', 'A line that connects a record to code, another record or a Check. Write the connection once. Read it from either side.'],
+  ['covers', 'A Description explains another file by naming its path. A folder Description covers only files it names.'],
+  ['applies', 'A test file’s Description names a test that decides a whole Check. A tie is active while the Check declares test and the name occurs in the file. Read the test to confirm what it observes.'],
+  ['selects', 'A folder Description selects a Check for paths that match a pattern, including new files. Coverage and test ties have separate lines.'],
 ];
 
-/** What Help names only where its strip holds Review and Reports: on the service, never in an export. */
-const SERVED_ONLY = new Set(['Review', 'Reports', 'added, changed, removed', 'Before']);
+const MOVES = [
+  ['An underlined name', 'Follow the link to the page or Check.'],
+  ['▸ A name in a margin', 'Open a related record here. Its title leads to the full page. Close or Escape returns you to the name. When panels are unavailable, the underlined name goes to the full page.'],
+  ['▸ A folder', 'Expand or collapse a folder in a set of more than 40 items. A closed folder shows its item count and a count for each red mark.'],
+  ['Gaps', 'Find missing records, connections and Checks. Drift shows changed sources. Validate lists errors and warnings.'],
+  ['Review', 'Compare records with the base. Reconsider a Check when the title, summary or section changes, or the Check moves to another section.'],
+  ['Changed paths', 'See which paths selected a Check and why. Copy a Git command for those paths or the whole change. Read untracked files separately.'],
+  ['Reports', 'Read the evidence for each change. From a Check, see reports that selected its ID. Compare the original claim with the link labelled Current Check.'],
+  ['Outline', 'Browse the records, code files and adopted Disciplines without leaving this page.'],
+  ['Search', 'Find records by word, record ID, Check ID or code path. If search cannot load, edit the query to retry or follow Browse Outline.'],
+  ['An ID', 'Click once to select the whole ID for copying.'],
+];
+
+const MARKS = [
+  ['may be out of date', 'Compare this record with its sources. Drift identifies the difference.'],
+  ['no Check', 'This Behavior or Assurance has no readable Check.'],
+  ['test: none named yet', 'The Check calls for a test. No active tie supplies one.'],
+  ['nothing explains it', 'No Description explains this file.'],
+  ['Not linked', 'Intent cannot follow this relation. The validation finding explains why.'],
+  ['bounds the whole product', 'This Assurance applies across the project.'],
+  ['added, changed, removed', 'Review compares the record with its state at the base.'],
+  ['Validate:', 'Follow the error and warning counts to the findings on Gaps.'],
+  ['Before', 'Open the earlier value of a changed field.'],
+];
+
+// Keep local history and its controls out of the exported Help page.
+const SERVED_ONLY = new Set(['Review', 'Changed paths', 'Reports', 'added, changed, removed', 'Before']);
 
 export function helpPage(ctx) {
   const up = '../../';
@@ -414,9 +506,9 @@ export function helpPage(ctx) {
 <h1>Help</h1>
 <section><h2 class="cap">The words</h2>${dl(WORDS)}</section>
 <section><h2 class="cap">Moving around</h2>${dl(MOVES)}</section>
-<section><h2 class="cap">The marks</h2>${dl(MARKS)}<p class="says">A mark in red needs your attention, and always comes with its words.</p></section>
-<section><h2 class="cap">What Intent cannot know</h2><p>Whether a record says what you want. Whether a relation is true. Whether a Check would fail a wrong program. Whether the test tied to a Check still decides all of it. Whether a report is true, or who judged. Whether a declared reread happened. Each is somebody's judgment, and the pages never make it.</p></section>
-<section><h2 class="cap">Changing the intent</h2><p>The portal writes nothing. To change a record, ask an agent, naming it by its ID; the page shows the change once it is made.</p></section>
+<section><h2 class="cap">The marks</h2>${dl(MARKS)}<p class="says">Each red mark includes words that explain what needs attention.</p></section>
+<section><h2 class="cap">What Intent cannot know</h2><p>Decide whether the record captures what you meant. Trace the links and ask what mistake the Check would catch. A test can keep its name and lose an important observation.${ctx.served ? ' A report cannot prove that the test ran or that a separate judge examined the change.' : ''} A stamp records a declared reread. Only the reader knows whether it happened.</p></section>
+<section><h2 class="cap">Changing the intent</h2><p>The portal is read-only. Give the record ID and the exact change to the agent maintaining your records. Read the updated record here.</p></section>
 </div>` });
 }
 

@@ -3,6 +3,7 @@
 import { linesOf, trim, trimEnd, isBlank, lower, collapse, short, utf8, decode } from './text.mjs';
 import { tryJSON } from './json.mjs';
 import { RECORD_ID, CHECK_ID, SLUG_RE, isProjectPath, underIntent } from './ids.mjs';
+import { isGlob } from './glob.mjs';
 import { diag, sortDiagnostics } from './diagnostics.mjs';
 
 // In the order an unknown label is matched in; `FIELD_ORDER` in render.mjs is the order fields are printed in.
@@ -14,10 +15,10 @@ const FIELD_LINE = /^\*\*([A-Za-z ]+)([.:]?)\*\*([.:]?)(.*)$/s;
 /** Which layers may write each verb, and the layer of its target. */
 export const VERB_WRITERS = { serves: ['description', 'blueprint'], follows: ['description'], keeps: ['description', 'blueprint'],
   'bounded by': ['behavior'], bounds: ['assurance'], 'bounds the whole product': ['assurance'], covers: ['description'],
-  applies: ['description'], practice: ['blueprint'] };
+  applies: ['description'], practice: ['blueprint'], selects: ['description'] };
 export const VERB_TARGET = { serves: 'behavior', follows: 'blueprint', keeps: 'assurance', 'bounded by': 'assurance',
   bounds: 'behavior', practice: 'discipline' };
-const VERB_ORDER = ['bounded by', 'bounds', 'serves', 'follows', 'keeps', 'covers', 'applies', 'practice'];
+const VERB_ORDER = ['bounded by', 'bounds', 'serves', 'follows', 'keeps', 'covers', 'applies', 'practice', 'selects'];
 
 export function heading(line) {
   const m = /^(#{1,6}) (.*)$/s.exec(line);
@@ -35,7 +36,7 @@ export function checkField(line) {
   return { label, key: f ? f[1] : null };
 }
 
-/** A relation line (trailing white space removed): {verb, target, test} or {code}. */
+/** A relation line (trailing white space removed): {verb, target, test?, glob?} or {code}. */
 export function parseRelationLine(t) {
   if (!t.startsWith('- ')) return { code: 'RELATION_LINE' };
   const rest = t.slice(2);
@@ -49,6 +50,11 @@ export function parseRelationLine(t) {
       const m = /^([^ \t,]+), +"(.*)"$/s.exec(target);
       if (!m || !m[2] || !CHECK_ID.test(m[1])) return { code: 'RELATION_LINE' };
       return { verb, target: m[1], test: m[2] };
+    }
+    if (verb === 'selects') {
+      const m = /^([^ \t]+) for ([^ \t].*)$/s.exec(target);
+      if (!m || !CHECK_ID.test(m[1]) || !isGlob(m[2])) return { code: 'RELATION_LINE' };
+      return { verb, target: m[1], glob: m[2] };
     }
     return RECORD_ID.test(target) ? { verb, target } : { code: 'RELATION_LINE' };
   }
@@ -150,7 +156,7 @@ function readBody(rec, L, d) {
     const value = (k) => present[k]?.value || '';
     const check = { id: `${rec.id}:${c.slug}`, slug: c.slug, line: c.line, claim: value('claim'), failsWhen: value('failsWhen'),
       holdsWhen: value('holdsWhen'), evidence: value('evidence'), limits: value('limits'), appliedBy };
-    // A Check with neither an evidence nor a limits keeps the hash it had before it could hold them.
+    // Include both Evidence and Limits in the hash when either field has text.
     const hashed = [check.claim, check.failsWhen, check.holdsWhen, ...(check.evidence || check.limits ? [check.evidence, check.limits] : [])];
     check.hash = short(utf8(hashed.join('\n')));
     rec.checks.push(check);
@@ -184,7 +190,7 @@ function readBody(rec, L, d) {
     if (r.code) { d(ln, r.code); return; }
     if (!VERB_WRITERS[r.verb].includes(rec.layer)) { d(ln, 'RELATION_LAYER'); return; }
     if (r.verb === 'bounds the whole product') rec.wholeProduct = true;
-    rec.relations.push({ verb: r.verb, target: r.target, ...(r.test !== undefined ? { test: r.test } : {}), line: ln, text: t });
+    rec.relations.push({ ...r, line: ln, text: t });
   };
 
   const stampLine = (l, ln) => {

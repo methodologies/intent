@@ -16,6 +16,7 @@
   "dropped": [],
   "kept": false,
   "codeMoved": false,
+  "changedChecks": [],
   "results": [
     {
       "check": "description:src.scheduler.queue-js:take-marks-nothing",

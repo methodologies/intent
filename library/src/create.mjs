@@ -4,6 +4,7 @@ import path from 'node:path';
 import { trim, oneLine } from './text.mjs';
 import { underIntent, isProjectPath, nameAndCut, nameFromPath, freeName } from './ids.mjs';
 import { lstat } from './fsx.mjs';
+import { descriptionFile, placementBlocker } from './placement.mjs';
 import { openProject, refuse, argsRefusal, answer, resolvePath, command } from './answer.mjs';
 
 const SECTIONS = {
@@ -14,31 +15,34 @@ const SECTIONS = {
 };
 
 const CHECK = [
-  'A Check sits under the section whose meaning it protects, as fields under a heading. Each field is one paragraph, and an empty line may stand between two:',
+  'Place each Check below the section that justifies it. Use one paragraph per field. Only the three fields marked optional may be omitted.',
   '  ### Check <slug>',
-  '  **Claim.** one statement that is true or false of the software.',
-  '  **Holds when.** optional: what establishes it, and where each expected result comes from.',
-  '  **Fails when.** the wrong programs it exists to catch.',
-  '  **Evidence.** optional: what must be done and observed to decide it, and where.',
-  '  **Limits.** optional: what holding does not establish.',
-  '  **Applied by.** test, judgment or none yet.',
-  'The slug is a few lower-case words joined by hyphens that name the claim; it never changes once written.',
+  '  **Claim.** State one fact about the software that an observation could refute.',
+  '  **Holds when.** (optional) Give the deciding observation and the independent source of the expected result.',
+  '  **Fails when.** Describe a plausible failure that would break the decision.',
+  '  **Evidence.** (optional) Say what to do, where to look and how long to observe.',
+  '  **Limits.** (optional) Name what this observation leaves open.',
+  '  **Applied by.** Choose test, judgment or none yet.',
+  'Name the claim with a stable slug of lowercase words joined by hyphens. Keep it when you edit the Check.',
+  'Find the words that justify the Claim here. Use related records to locate evidence. Try one failure and one permitted case.',
+  'For a worked example, run intent guide writing.',
 ];
 
 const NOTES = {
-  behavior: ['Under the title, write the summary: one paragraph on what a person using the software gets, in their words.',
-    'Outcome: what the person sees or gets when it works. Edge cases: what happens at the limits and when things go wrong.',
-    'Relations: a Behavior writes "- bounded by <assurance id>" for each Assurance that limits it. The other side never writes it back.'],
-  assurance: ['Under the title, write the summary: one paragraph on what must always hold.',
-    'Holds under: the conditions it holds under. Limits: where it stops holding, said plainly.',
-    'Relations: an Assurance writes "- bounds <behavior id>" for each Behavior it limits, or "- bounds the whole product". The other side never writes it back.'],
-  blueprint: ['Under the title, write the summary: one paragraph on the structural decision.',
-    'Decision: what was decided. Why: what it buys. Rejected: the options turned down and why. Cost accepted: what it costs.',
-    'Relations: a Blueprint writes "- serves <behavior id>", "- keeps <assurance id>" and "- practice <discipline id>" for the project\'s own Check on an adopted practice. The other side never writes them back.'],
-  description: ['Replace the title with what the code does, then write the summary: one paragraph on how this code works.',
-    'How it works: the mechanism. Why it is shaped this way: the reasons a change must keep. What callers rely on: the behavior others depend on.',
-    'Relations: a Description writes "- serves <behavior id>", "- follows <blueprint id>", "- keeps <assurance id>", "- covers <path>" for each other file it explains, '
-    + 'and, in the Description of a test file, "- applies <check id>, "<test name>"". The other side never writes them back.'],
+  behavior: ['Summarize the outcome below the title in one paragraph. Use the words a person would use to ask for it.',
+    'In Outcome, name who acts, the trigger, the observable result and any deadline. In Edge cases, give a near miss, forbidden effects and open decisions.',
+    'In Relations, use "- bounded by <assurance id>" for each relevant Assurance unless it already names this Behavior.'],
+  assurance: ['Summarize the quality and the conditions under which it must hold in one paragraph below the title.',
+    'In Holds under, specify the measure or point of interruption and what must hold. In Limits, show a case outside that promise.',
+    'In Relations, use "- bounds <behavior id>" unless that Behavior already names this Assurance. For universal scope use "- bounds the whole product".'],
+  blueprint: ['Summarize the structural agreement in one paragraph below the title.',
+    'In Decision, name who may act and by what route. In Why, explain what that protects. Show a forbidden shortcut under Rejected and the cost people agreed to under Cost accepted. Leave permitted designs open.',
+    'In Relations, use "- serves <behavior id>", "- keeps <assurance id>" or "- practice <discipline id>" for a local rule about an adopted practice. Write each link once.'],
+  description: ['Title the record with the effect of this code. Summarize how it works in one paragraph below the title.',
+    'Trace an entry point through success and failure. Explain why the code has this shape when you know. Say what callers can rely on and where they observe it.',
+    'In Relations, write each connection once. Use "- serves <behavior id>", "- follows <blueprint id>", "- keeps <assurance id>" or "- covers <path>" for another file this record explains.',
+    'Describe what each test observes and misses. Use - applies <check id>, "<test name>" only for a test that decides the whole Check.',
+    'In a folder Description use - selects <check id> for <glob> to select one Check for matching paths, including new files. Name covered files separately.'],
 };
 
 /** A record file's skeleton. */
@@ -70,11 +74,12 @@ export function create({ cwd, layer, title, path: target }) {
     if (why) return refuse({ code: 'CREATE_PATH', message: `${oneLine(target)} ${why}` }, 'Give a file or folder of the project to describe.');
     const placed = [...M.records.values()].find((x) => x.layer === 'description' && x.place === r.rel);
     const folder = s.isDirectory();
-    file = folder ? (r.rel === '.' ? 'intent/description/README.md' : `intent/description/${r.rel}/README.md`) : `intent/description/${r.rel}.md`;
-    if (placed || lstat(path.join(root, file))) {
-      return refuse({ code: 'CREATE_PLACE_TAKEN', message: placed ? `${placed.id} is already placed at ${r.rel}, in ${placed.file}` : `${file} already exists` },
-        placed ? `Edit ${placed.file}, or read it first: intent read ${placed.id}.` : `Look at ${file} first: intent validate says what is wrong with it.`);
-    }
+    file = descriptionFile(r.rel, folder);
+    if (placed) return refuse({ code: 'CREATE_PLACE_TAKEN', message: `${placed.id} is already placed at ${r.rel}, in ${placed.file}` },
+      `Edit ${placed.file}, or read it first: intent read ${placed.id}.`);
+    const blocked = placementBlocker(root, file);
+    if (blocked) return refuse({ code: 'CREATE_PLACE_TAKEN', message: blocked },
+      'Resolve the placement conflict before creating the Description.');
     id = `description:${freeName(nameFromPath(r.rel), (n) => known(`description:${n}`))}`;
     shown = r.rel === '.' ? 'the project root' : r.rel;
     next = `Before writing, see what intent already says: ${command('fetch', [r.rel])}`;

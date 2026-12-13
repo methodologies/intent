@@ -1,13 +1,11 @@
 # Contributing
 
-All issues and pull requests are ignored.
-
-Questions and focused feedback can be sent to
+Send questions and focused feedback to
 [info@methodologies.xyz](mailto:info@methodologies.xyz).
+We ignore issues and pull requests.
 
-Please do not send code or attachments.
-
-Every email must include the following statement:
+Send plain feedback without code or attachments. Include this statement
+in every email.
 
 > I confirm that I have authority to submit this contribution and to make
 > the dedication and grant the license stated here. I dedicate it under

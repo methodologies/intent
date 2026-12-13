@@ -1,44 +1,50 @@
 ---
 {"id":"behavior:undo-redo-restore-whole-edits"}
 ---
-# Undo and redo restore whole edits
+# Undo and Redo restore whole edits
 
-Each edit can be undone and redone as a whole, layer changes included.
+One Undo reverses one edit, including a layer change. Redo restores
+the edit unless a new one has replaced it.
 
 ## Outcome
 
-Undo takes back the last edit whole: a stroke, a shape, a fill, a cleared layer, or a change to a layer's name, order, visibility, opacity or existence. Redo brings it back. The message line names the edit undone or redone. A new edit after an undo discards what could have been redone. Zooming, fitting, selecting a layer and sampling a color are not edits, so Undo never takes them back.
+An edit can paint a stroke, shape or fill, clear a layer or change
+a layer's name, order, visibility, opacity or existence. Undo and Redo
+restore whole edits and the message line names the edit. A new edit
+after Undo discards the redo branch.
+
+Zooming, fitting the canvas, selecting a layer and sampling a color
+leave the history alone.
 
 ## Edge cases
 
-- Undoing the hide of an upper layer shows it again.
-- Undo, then drawing again at once, leaves nothing to redo.
-- History lasts for the session only: a reload starts with nothing to undo.
+- Undoing a hide makes the upper layer visible again.
+- Drawing immediately after Undo leaves nothing to redo.
+- History lasts for this session. Reloading starts with nothing to undo.
 
 ### Check undo-restores-edits
 
-**Claim.** Undo and redo restore the whole document after a layer change:
-layer order, names, visibility, opacity and marks.
+**Claim.** Undo and Redo restore the whole document across a layer
+change, including layer order, names, visibility, opacity and marks.
 
-**Fails when.** Undo or redo restores some of these but loses the previous
-layer order or settings.
+**Fails when.** A layer returns with the right marks but the wrong
+position or settings, or any other saved detail differs.
 
-**Evidence.** A model test that, in one edit, reverses the layers and changes
-a name, an opacity and a visibility, then compares the whole document after
-Undo with the one before the edit, and after Redo with the one after it.
+**Evidence.** Copy the drawing. In one model edit reverse the layers and
+change a name, opacity and visibility. Copy the result. Compare the
+whole document after Undo with the first copy and after Redo with
+the second.
 
 **Applied by.** test
 
 ### Check new-edit-drops-redo
 
-**Claim.** A new edit after undo discards the redo branch, even in a rapid
-undo-then-draw sequence.
+**Claim.** A new edit immediately after Undo discards the redo branch.
 
-**Fails when.** Redo is still available after a new edit, or brings back a
-discarded edit.
+**Fails when.** Redo remains available or restores the discarded edit.
 
-**Evidence.** A browser test that undoes a stroke from the keyboard, draws
-another at once, and reads that the Redo button is disabled.
+**Evidence.** Undo a stroke from the keyboard and draw another at once.
+Check that the Redo button is disabled.
 
 **Applied by.** test
 

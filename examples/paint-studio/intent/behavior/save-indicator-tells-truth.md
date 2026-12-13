@@ -3,29 +3,34 @@
 ---
 # The save indicator tells the truth
 
-An indicator in the header says whether the drawing is saved in this browser, and says so when saving fails.
+The header tells the artist whether the browser saved the drawing.
+After a failure the artist can keep working and download a project.
 
 ## Outcome
 
-After a successful save the indicator says the drawing is saved on this browser. When the browser refuses to store the drawing, at start or on any save, the indicator says that saving failed and points to Save project. Drawing goes on, and Save project still downloads the current drawing.
+A successful save shows that the browser has the drawing. If the
+browser refuses storage, the indicator reports the failure and points
+to Save project. Editing continues. Save project downloads the current
+drawing.
 
 ## Edge cases
 
-- With storage blocked from the start, the indicator first says that recovery failed, and after the next edit that autosave failed.
+If storage is unavailable from startup, the first message reports a
+recovery failure. After the next edit the indicator reports an
+autosave failure.
 
 ### Check storage-failure-visible
 
-**Claim.** When browser storage fails, at startup or on save, the indicator
-shows the failure, editing continues, and Save project still downloads the
-current document.
+**Claim.** A storage error at startup or on save stays visible. The
+artist can still edit and download the current drawing.
 
-**Fails when.** A successful-save indicator appears after storage throws, or
-editing stops.
+**Fails when.** The indicator reports success after an error, editing
+stops or a download loses the new work.
 
-**Evidence.** A browser test that makes browser storage throw on every read
-and write before the page loads, reads the indicator and the message at start,
-draws a stroke and reads its pixel and the indicator, and downloads the
-project, which holds the stroke.
+**Evidence.** Before the page loads, make storage reads and writes throw.
+Check the recovery message. Draw a stroke, read its pixel and check
+for the autosave failure. Download the project and find the stroke in
+its marks.
 
 **Applied by.** test
 

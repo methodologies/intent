@@ -3,39 +3,46 @@
 ---
 # Only the scheduler fires reminders
 
-Every notification for a reminder is sent by the scheduler, from one queue.
-No screen, sync job or import sends one itself.
+Only the scheduler sends reminder notifications. Every send starts
+with a due entry in the same queue.
 
 ## Decision
 
-Anything that wants a reminder fired adds an entry to the scheduler's queue.
-The scheduler alone takes due entries and sends notifications.
-A snooze replaces a queue entry; it never sends.
+Screens, sync jobs and imports request a reminder by adding it to the
+queue. The scheduler alone takes due entries and sends notifications.
+Snooze replaces the queue entry and leaves delivery to the scheduler.
 
 ### Check no-second-sender
 
-**Claim.** No code outside `src/scheduler/` sends a reminder's notification.
+**Claim.** Only the scheduler sends reminder notifications, each for
+the due entry it takes from the one queue.
 
-**Fails when.** A screen, the snooze code, a sync job or an import calls the
-notifier itself, or marks a queue entry as fired.
+**Holds when.** Every send is the scheduler acting on that reminder's
+due entry, as Decision requires.
 
-**Evidence.** Every call to the notifier's `send` and to the queue's
-`markFired` in the code as the change leaves it, with the file each is in.
+**Fails when.** A path bypasses the queue, sends for a different entry
+or lets a screen send, even on a scheduler callback. A helper placed
+next to the scheduler could still let an import send immediately.
 
-**Limits.** Says nothing about whether the scheduler itself sends each
-reminder once: the Checks of the two Behaviors decide that.
+**Evidence.** Trace every send through its callers, wrappers, callbacks
+and recovery paths to the decision to send. Match the reminder sent to
+the entry taken. Trace new callers forward too. A new import may reach an
+old helper in a way it was never used before.
+
+**Limits.** A single sender can still send twice or too late. The
+Behavior Checks examine delivery.
 
 **Applied by.** judgment
 
 ## Why
 
-"Once" is kept in one place. Two senders would each need to know what the
-other had already sent.
+With one sender the scheduler can prevent repeats by keeping one record
+of delivery. Two senders would need to agree on what each had sent.
 
 ## Rejected
 
-Each screen firing its own reminders when it is open: a reminder fired by the
-list screen and again by the scheduler after a restart.
+Letting each open screen send its own reminders allowed the list screen
+to send one and the scheduler to send it again after restart.
 
 ## Cost accepted
 
@@ -49,5 +56,5 @@ together.
 
 ## Read against
 
-- behavior:reminder-fires-time-once-even sha256:c1e3e1cc449ad34d
-- behavior:snoozed-reminder-comes-back-once sha256:f2387f78d5e7740a
+- behavior:reminder-fires-time-once-even sha256:586bb83321dc3be1
+- behavior:snoozed-reminder-comes-back-once sha256:41044fdcbb4985ab

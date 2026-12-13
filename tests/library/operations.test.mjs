@@ -144,16 +144,16 @@ test('adopt copies a release, records it, writes nothing when it already matches
 
 test('guide prints a page as written, and refuses an unknown topic', () => {
   const repository = path.join(FIXTURES, '../..');
-  for (const [topic, file] of [[undefined, 'spec/OPERATING.md'], ['using', 'spec/USING.md'], ['judge', 'base/judge.md'], ['base', 'base/README.md'],
+  for (const [topic, file] of [[undefined, 'spec/OPERATING.md'], ['using', 'spec/USING.md'], ['writing', 'base/writing.md'], ['judge', 'base/judge.md'], ['base', 'base/README.md'],
     ['spec', 'spec/SPEC.md'], ['spec/records', 'spec/records.md'], ['spec/presentation', 'spec/presentation.md']]) {
     assert.equal(I.guide({ topic }).text, fs.readFileSync(path.join(repository, file), 'utf8'), file);
   }
   for (const topic of I.GUIDE_TOPICS) assert.equal(I.guide({ topic }).outcome, 'answer', topic);
-  assert.deepEqual(I.GUIDE_TOPICS, ['using', 'principles', 'behavior', 'assurance', 'blueprint', 'description', 'discipline', 'checks', 'judge', 'keeping-true',
+  assert.deepEqual(I.GUIDE_TOPICS, ['using', 'principles', 'writing', 'behavior', 'assurance', 'blueprint', 'description', 'discipline', 'checks', 'judge', 'keeping-true',
     'base', 'spec', 'spec/project', 'spec/records', 'spec/checks', 'spec/relations', 'spec/reports', 'spec/currency', 'spec/packs', 'spec/presentation', 'spec/portal']);
   assert.match(I.guide({ topic: 'format' }).text, /^error GUIDE_TOPIC /);
   assert.match(I.guide({ topic: 'nope' }).text, /^error GUIDE_TOPIC /);
-  assert.equal(I.guide({ topic: 'code-work' }).text, `error GUIDE_TOPIC code-work is not a topic; the topics are ${I.GUIDE_TOPICS.join(', ')}\nRun intent guide TOPIC with one of them, or intent guide for the page on working on intent.\n`);
+  assert.equal(I.guide({ topic: 'code-work' }).text, `error GUIDE_TOPIC code-work is not a topic; the topics are ${I.GUIDE_TOPICS.join(', ')}\nRun intent guide TOPIC with one of them, or intent guide to learn how to maintain records.\n`);
 });
 
 test('the walk and the answers change with the files, with nothing kept between operations', () => {
@@ -173,6 +173,73 @@ test('Not searched: Fetch gives code contents, then what meaning it did not sear
   assert.ok(tail(I.fetch({ cwd, args: ['snooze'] }).text).startsWith('\nNot searched:\n  code contents\n  meaning beyond the words given: words were matched as written '
     + 'and by simple stems, then relations were followed from the records they matched\n'));
   assert.ok(tail(I.fetch({ cwd, args: ['src/scheduler/queue.js'] }).text).startsWith('\nNot searched:\n  code contents\n  meaning: no words were given\n'));
+});
+
+test('report refuses a conflicting result in a second Checks section and leaves the form intact', () => {
+  const cwd = copyFixture('tiny'), form = '2026-11-15-0f1e', file = `intent/.reports/${form}.md`;
+  const filled = readText(FIXTURES, `forms/${form}.md`);
+  const first = 'description:src.scheduler.queue-js:take-marks-nothing';
+  const conflict = filled + `\n## Checks\n### ${first}\n**Result.** failed\n**Applied by.** tests/queue.test.js "takeDue marks nothing"\n**Evidence.** The queue changed.\n`;
+  write(cwd, { [file]: conflict });
+  const r = I.report({ cwd, form });
+  assert.equal(r.outcome, 'findings');
+  assert.ok(r.text.includes(`${file}:${filled.split('\n').length + 2}: error FORM_BLOCK_REPEATED`));
+  assert.equal(readText(cwd, file), conflict);
+  assert.ok(!fs.existsSync(path.join(cwd, 'intent/.reports/kept', `${form}.md`)));
+  write(cwd, { [file]: filled });
+  assert.equal(I.report({ cwd, form }).outcome, 'answer');
+  assert.equal(I.keptReports(cwd).kept[0].body.blocks[0].result, 'held');
+});
+
+test('a handed-on test can name a Check outside the change only while the project reads it', () => {
+  const cwd = copyFixture('tiny'), name = '2026-11-16-7a8b';
+  const id = 'description:src.scheduler.queue-js:take-marks-nothing';
+  const text = readText(FIXTURES, `forms/${name}.md`).replace('- none', `- ${id}, tests/queue.test.js "takes due entries"`);
+  const accepted = I.assessForm(I.readProject(cwd), text, name);
+  assert.deepEqual(accepted.diagnostics, []);
+  assert.ok(!accepted.checksNow.includes(id));
+  assert.deepEqual(accepted.blocks.map(b => b.result), ['held', 'did not decide']);
+  fs.unlinkSync(path.join(cwd, 'intent/description/src/scheduler/queue.js.md'));
+  const missing = I.assessForm(I.readProject(cwd), text, name);
+  assert.deepEqual(missing.diagnostics.map(d => d.code), ['FORM_HANDING_ON']);
+});
+
+test('a malformed header prevents both submission and automatic replacement of a form', () => {
+  const cwd = copyFixture('tiny'), name = '2026-11-16-8c9d', file = `intent/.reports/${name}.md`;
+  const text = readText(FIXTURES, `forms/${name}.md`);
+  write(cwd, { [file]: text });
+  const result = I.report({ cwd, form: name });
+  assert.equal(result.outcome, 'findings');
+  assert.match(result.text, /FORM_HEADER/);
+  assert.equal(I.checks({ cwd, paths: ['src/scheduler/queue.js'] }).outcome, 'answer');
+  assert.equal(readText(cwd, file), text);
+});
+
+test('reports lists the readable account alongside damaged kept headers', () => {
+  const cwd = copyFixture('tiny'), form = '2026-11-15-0f1e';
+  const source = 'src/scheduler/queue.js';
+  write(cwd, { [`intent/.reports/${form}.md`]: readText(FIXTURES, `forms/${form}.md`), [source]: readText(cwd, source) + '\n' });
+  assert.equal(I.report({ cwd, form }).outcome, 'answer');
+  const kept = readText(cwd, `intent/.reports/kept/${form}.md`).split('\n');
+  const header = JSON.parse(kept[1]);
+  assert.equal(header.codeMoved, true);
+  const damaged = [{ revision: 17 }, { given: false, base: {} }, { codeMoved: 'false' }, { changeWhenKept: undefined },
+    { codeMoved: false }, { checks: [header.checks[0], header.checks[0]] }, { changedChecks: undefined },
+    { version: 1 }, { basis: undefined }, { version: undefined, basis: undefined, changedChecks: undefined }];
+  const files = damaged.map((fields, i) => {
+    const name = `2026-11-15-fff${i}`, file = `intent/.reports/kept/${name}.md`;
+    kept[1] = JSON.stringify({ ...header, form: name, ...fields });
+    write(cwd, { [file]: kept.join('\n') });
+    return file;
+  });
+  const r = I.reports({ cwd, check: header.checks[0] });
+  assert.equal(r.outcome, 'answer');
+  assert.ok(r.text.startsWith(`1 kept report matches.\n\nReport ${form}, kept `));
+  assert.match(r.text, /the code moved after its form was made/);
+  assert.match(r.text, /\n    result: held\n/);
+  const limits = r.text.trimEnd().split('Could not read:\n')[1];
+  assert.deepEqual(limits.split('\n').sort(), files.map((file) => `  ${file}: its header cannot be read`));
+  assert.deepEqual(I.keptReports(cwd).kept.map((k) => k.name), [form]);
 });
 
 test('reports closes with what it could not read, then what it does not list', () => {
@@ -359,4 +426,23 @@ test('create says when the name it made left words of the title out, and nothing
   const whole = I.create({ cwd, layer: 'behavior', title: 'No reminder shown as set is ever lost' }).text.split('\n');
   assert.equal(whole[0], 'Created intent/behavior/no-reminder-shown-set-ever-lost.md with the ID behavior:no-reminder-shown-set-ever-lost.');
   assert.equal(whole[1].startsWith('The ID '), false);
+});
+
+test('Adopt names a change of method alone and the folder selecting the affected Check', (t) => {
+  const cwd = copyFixture('selection'), release = path.join(FIXTURES, 'pack/js-async-1.0.0');
+  t.after(() => fs.rmSync(path.dirname(cwd), { recursive: true, force: true }));
+  const next = path.join(path.dirname(cwd), 'js-async-1.1.0'), file = 'await-every-promise.md';
+  assert.equal(I.adopt({ cwd, dir: release }).outcome, 'answer');
+  const target = 'discipline:js-async.await-every-promise:no-floating-promise';
+  fs.appendFileSync(path.join(cwd, 'intent/description/src/README.md'), `- selects ${target} for **/*.js\n`);
+  fs.cpSync(release, next, { recursive: true });
+  write(next, { 'pack.json': readText(next, 'pack.json').replace('1.0.0', '1.1.0'),
+    [file]: readText(next, file).replace('**Applied by.** judgment', '**Applied by.** test') });
+  const before = I.readProject(cwd).checks.get(target);
+  const answer = I.adopt({ cwd, dir: next });
+  assert.match(answer.text, /disciplines changed:\n  discipline:js-async.await-every-promise: Check no-floating-promise changed/i);
+  assert.ok(answer.text.includes(`description:src selects ${target} for **/*.js`), answer.text);
+  const after = I.readProject(cwd).checks.get(target);
+  assert.equal(after.hash, before.hash);
+  assert.equal(after.appliedBy, 'test');
 });

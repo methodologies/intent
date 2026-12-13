@@ -1,14 +1,13 @@
 # Files
 
-Everything Intent reads and writes is plain Markdown and JSON in the
-`intent/` folder at the project root. This page gives each file's shape
-briefly. It binds nothing: every rule, with the diagnostic for breaking it, is
-in the contracts under [spec/](../../spec/SPEC.md), each of which
-`intent guide spec/<name>` prints.
-Each section here links the part that binds it.
+The `intent/` folder holds a JSON project file and Markdown records.
+Git ignores the index, forms and kept reports. Each section below
+links to the relevant [contract](../../spec/SPEC.md), available
+through `intent guide spec/<name>`.
 
-Never write an ID, a header, a stamp or a Pack copy by hand: `intent create`,
-`intent stamp` and `intent adopt` write them. Agents write the rest.
+Use `intent create` for placement and IDs, `intent stamp` for source
+stamps and `intent adopt` for Pack copies. Preserve the header that
+`intent checks` writes when filling out a report.
 
 ## The `intent/` folder
 
@@ -36,7 +35,7 @@ intent/
   names there are free. `intent create` names a file after its ID.
 
 A project path is relative to the project root, uses `/`, and is
-case-sensitive; the root itself is `.`.
+case-sensitive. The root itself is `.`.
 
 Contract: [project.md, The folder](../../spec/project.md#folder),
 [Project paths](../../spec/project.md#paths).
@@ -44,7 +43,7 @@ Contract: [project.md, The folder](../../spec/project.md#folder),
 ## The project file
 
 `intent/intent.json` is a JSON object with exactly `name`, `code` and
-`packs`. The reminders example's:
+`packs`. Here is the reminders project's file.
 
 ```json
 {
@@ -66,28 +65,28 @@ Contract: [project.md, The folder](../../spec/project.md#folder),
 }
 ```
 
-- `name`: the project's name.
-- `code`: the code roots, each a project path or `.`, never `intent/`. An
-  empty array means no file is code.
-- `packs`: one adoption per Pack, written by `intent adopt`: its name,
-  version, the fingerprint of its records, and `applies`, the globs where it
-  applies. An empty `applies` means it applies nowhere (a warning).
+- `name` is the project's name.
+- `code` lists the code roots, each a project path or `.`, never `intent/`
+  or a path under it. An empty array means no file is code.
+- `packs` holds one adoption per Pack. `intent adopt` writes the name,
+  version, fingerprint of the records and `applies`, the globs where the
+  Pack applies. An empty `applies` means it applies nowhere (a warning).
 
-When the file cannot be read, every command still runs, with the default
-`{"name": <the folder's name>, "code": ["."], "packs": []}` for what is
-broken. `intent validate` names each fault.
+When the file cannot be read, Intent uses the folder's name, `["."]`
+for `code` and `[]` for `packs`. `intent validate` names the faults.
+`intent adopt` refuses to rewrite a project file with errors.
 
-**Code files** are the files under a code root that are regular files, not
-under `intent/`, with no part beginning with `.` and no `node_modules`, that
-git lists (tracked, or untracked and not ignored) when the project is in a
-git working tree, and that hold no NUL byte in their first 8,000 bytes. A
-code file is explained when a file Description is placed at it or a
-Description covers it.
+**Code files** are regular files at or under a code root, outside `intent/`,
+with no path component beginning with `.` or named `node_modules` and no
+NUL byte in their first 8,000 bytes. In a Git working tree that does not
+ignore `intent/intent.json`, Git must list the file as tracked, or as
+untracked and not ignored. A file is explained by a Description placed
+at it or by a linked `covers` line.
 
-**Globs** are project paths whose parts may hold `*` (any run of characters
-within one part), `?` (one character), or be exactly `**` (zero or more whole
-parts). `src/**/*.js` matches `src/a.js` and `src/x/y/a.js`, and not
-`src/a.ts` or `lib/a.js`.
+**Globs** match a whole path. Within one part, `*` matches any run of
+characters and `?` matches one. A part consisting of `**` matches zero or
+more whole parts. A Pack's globs start at the project root. A folder
+Description's [`selects`](#relations) globs start at that folder.
 
 Contract: [project.md, The project file](../../spec/project.md#project-file),
 [Code files](../../spec/project.md#code-files),
@@ -95,7 +94,7 @@ Contract: [project.md, The project file](../../spec/project.md#project-file),
 
 ## Record files
 
-A record file is Markdown that Intent reads line by line:
+Intent reads a Markdown record file line by line.
 
 ```markdown
 ---
@@ -103,33 +102,36 @@ A record file is Markdown that Intent reads line by line:
 ---
 # A snoozed reminder comes back once, ten minutes later
 
-A person who snoozes a reminder is notified of it again ten minutes later, on
-the same phone, and only once.
+Tap Snooze and the reminder returns once on the same phone, ten minutes
+from the tap.
 
 ## Outcome
 
-Snoozing dismisses the notification and schedules it again for ten minutes
-after the moment of snoozing. The second notification can itself be snoozed.
-If the app is closed when the ten minutes end, the notification arrives when
-the app next starts, marked as late.
+Tapping Snooze dismisses the notification. The phone shows the reminder
+once more, ten minutes after the tap. The person can snooze it again.
+If the app is closed when the ten minutes end, the reminder returns
+when the app next starts, marked as late.
 
 ### Check once-after-ten-minutes
 
-**Claim.** A snoozed reminder notifies exactly once more, ten minutes after
-the snooze.
+**Claim.** With the app running and the todo still open, one snooze
+brings that reminder back once, ten minutes from the tap.
 
-**Holds when.** One notification for that reminder arrives between ten minutes
-and ten minutes five seconds after the snooze, and none follows in the next
-hour. The count, one, comes from this record.
+**Holds when.** After the first alert at 09:00 and a tap at 09:02, the
+next alert for this reminder comes at 09:12. Outcome starts the ten
+minutes at the tap. No further alert follows during the observation.
 
-**Fails when.** It comes back twice, once from the snooze timer and once from
-the original schedule. It never comes back, because snoozing deleted it. It
-comes back at once. Or it comes back on every phone the person is signed in on.
+**Fails when.** The alert comes early, arrives late, never returns or
+returns again without a second tap. Counting from 09:00 would give 09:10.
 
-**Evidence.** A test that fires a reminder, snoozes it, advances the clock by
-an hour, and counts the notifications for that reminder with their times.
+**Evidence.** With no further tap, record notifications by reminder
+from the first alert. Advance the app clock to one millisecond before
+the due time, then to the due time. Compare the count at each step.
+Keep observing for an hour after the return to catch another send.
 
-**Limits.** Says nothing about a snooze taken while the phone is offline.
+**Limits.** The test observes the app clock and notifier. It leaves
+later repeats, display time on a phone, a closed app, another snooze
+and a second phone unexamined.
 
 **Applied by.** test
 
@@ -138,18 +140,26 @@ an hour, and counts the notifications for that reminder with their times.
 - Snoozing one reminder leaves every other reminder as it was.
 - A reminder whose todo is completed during the ten minutes does not come
   back.
-- Decided: a snooze is always ten minutes; there is no setting.
-- Not decided: what a person signed in on two phones sees on the second.
+- The delay is fixed at ten minutes. There is no setting.
+- The team has yet to decide what a person signed in on two phones
+  should see on the second phone.
 
 ### Check others-untouched
 
 **Claim.** Snoozing one reminder changes no other reminder.
 
-**Fails when.** Another reminder of the same person is delayed, dismissed or
-fired by the snooze, as when the snooze reschedules everything that is due.
+**Holds when.** The other reminders keep their own due times and
+delivery state. The one that already fired stays quiet. The one still
+waiting fires once at its original time.
 
-**Evidence.** A test with two reminders due in the same minute, which snoozes
-one and reads the time and the state of the other.
+**Fails when.** A different reminder is delayed, dismissed or sent again,
+as when the snooze reschedules every reminder.
+
+**Evidence.** Let A and B fire together and leave C due later. Record B
+and C before snoozing A and compare them immediately afterwards. Count
+each one's notifications separately through C's original due time.
+
+**Limits.** This leaves the timing of A's return to the Check in Outcome.
 
 **Applied by.** test
 
@@ -159,21 +169,21 @@ one and reads the time and the state of the other.
 
 ## Read against
 
-- assurance:no-reminder-shown-set-ever-lost sha256:22886c42f99a4373
+- assurance:no-reminder-shown-set-ever-lost sha256:caa71d4ad70a959e
 ```
 
-- **The header** is the first three lines: `---`, one JSON object holding
-  only `id`, and `---`. A file without a readable header is not a record.
-- **The title** is the first level-1 heading after the header.
+- **The header** takes three lines, `---`, one JSON object holding only
+  `id`, and `---`. A file without a readable header is not a record.
+- **The title** must be a level-1 heading on the first nonblank line
+  after the header.
 - **The summary** is the first paragraph after the title. Answers show it
   beside the title. A record without one is an error (`RECORD_SUMMARY`).
-- **Sections** start at each level-2 heading. Prose sections take any name;
+- **Sections** start at each level-2 heading. Prose sections take any name.
   `intent create` writes the layer's usual ones. `## Relations` and
   `## Read against` are written exactly so, at most once each, and
   `## Read against` comes last.
 - Text between the summary and the first level-2 heading is the lead
-  section. Code fences may appear in prose; nothing inside a fence is a
-  heading.
+  section. Nothing inside a code fence in prose is a heading.
 
 Contract: [records.md, Record files](../../spec/records.md#record-file),
 [Header](../../spec/records.md#header),
@@ -182,10 +192,10 @@ Contract: [records.md, Record files](../../spec/records.md#record-file),
 
 ## Check blocks
 
-A Check block is a level-3 heading `### Check <slug>` and the lines up to the
-next heading of any level. It holds fields, each one paragraph on any number
-of lines, with the label written exactly. An empty line may stand between two
-fields:
+Write the Check in the section that supplies its claim. A Check block
+starts at the level-3 heading `### Check <slug>` and runs up to the next
+heading of any level or the end of the file. Each field is one paragraph
+on any number of lines. An empty line may stand between fields.
 
 | Field | Required | Value |
 | --- | --- | --- |
@@ -201,15 +211,15 @@ fields:
   and the slug.
 - The fields may come in any order. Any other text in the block, or a label
   written another way, is an error.
-- A Check may not sit in the Relations or Read against section. Write a
-  section's prose before its Checks: a Check's block ends only at the next
-  heading.
+- Keep Checks out of Relations and Read against. Write the section's
+  prose before its Checks so the reader knows where the prose ends.
 
 Contract: [checks.md, Check blocks](../../spec/checks.md#check-block).
 
 ## Relations
 
-Each nonblank line of `## Relations` is `- `, a verb, one space and a target:
+Each nonblank line of `## Relations` begins with `- ` followed by the verb
+and, when it takes a target, one space and that target.
 
 | Line | Written by | Target |
 | --- | --- | --- |
@@ -222,38 +232,58 @@ Each nonblank line of `## Relations` is `- `, a verb, one space and a target:
 | `- covers <path>` | Description | a file |
 | `- applies <check id>, "<test name>"` | a file Description | a Check |
 | `- practice <id>` | Blueprint | a Discipline |
+| `- selects <check id> for <glob>` | a folder Description | a Check |
 
-- A Discipline writes no relation.
-- A line must have this form, a verb its layer may write, and a target that
-  exists and is of the right layer; otherwise it is an error and not a
-  relation.
-- `applies` is in force only when its Check is read and its test name
-  occurs, exactly, in the file its Description is placed at. An `applies` on
-  a Check whose Applied by is not `test` is a warning (`APPLIES_KIND`).
-- Code reads each relation both ways, as an edge from the record that depends
-  to the record it depends on. `bounds B`, written in an Assurance, is the
-  same edge as `bounded by` written in B; writing both is a warning.
-  `covers` and `bounds the whole product` are not edges.
+A Discipline writes no relation. A line links when its form and writer
+fit the table and any target exists and is of the right kind. Read and
+Review show unlinked lines too.
 
-Contract: [relations.md, The Relations section](../../spec/relations.md#relations-section),
-[Relations in the model](../../spec/relations.md#model-edges).
+Intent reads a linked relation both ways. `bounds B` in an Assurance
+gives the same edge as `bounded by` in B. Writing both is a warning.
+`covers` and `bounds the whole product` make no edge.
+
+**Selecting a Check.** In the Description of `src/`, a rule ending in
+`for **/*.js` matches both `src/send.js` and `src/queue/send.js`. It can
+link before either file exists. Within the project, any file path outside
+`intent/` can match, including a new or deleted path or one outside the
+code roots.
+
+A match brings the named Check and its record for context, without
+following the record's other relations. It neither explains the file
+nor ties a test. If the walk reaches that record without `selects` too,
+it still brings all the record's Checks. Each Check appears once.
+
+A malformed ID or glob gives `RELATION_LINE`. A Description without a
+folder placement gives `SELECTS_FOLDER`, and a rule naming a Check that
+cannot be read gives `SELECTS_CHECK_MISSING`.
+
+**Tying a test.** A linked `applies` is in force only while the Check
+declares `test` and the quoted text occurs in the described file, even
+inside a longer name or a comment. A missing name in a readable test
+file gives `APPLIES_TEST_MISSING`. A conflicting method gives
+the warning `APPLIES_KIND`. Either leaves the tie inactive. A judgment
+still needs a judge, and `none yet` stays unapplied.
+
+See [The Relations section](../../spec/relations.md#relations-section),
+[Relations in the model](../../spec/relations.md#model-edges) and
+[The walk](../../spec/relations.md#walk).
 
 ## Stamps
 
 The `## Read against` section is the record's stamp. Only `intent stamp`
 writes it. Each line is `- <source> sha256:<16 hexadecimal characters>`.
 
-- A record's sources are, in order: for a file Description, its place; each
-  file it covers; then the target of each other relation line: a record ID,
-  or a Check ID for `applies`.
-- The hash of a code file is of its exact bytes. The hash of a record is its
-  meaning hash: its text from line 4, without its Check blocks, its Relations
-  and Read against sections, and trailing white space. The hash of a Check is
-  of its claim, fails when and holds when, and of its evidence and limits
-  when it has either.
-- Drift, for each source: `not in its stamp`; `missing` or `no longer
-  exists`; `changed`, `its meaning changed` or `the Check changed`; and, for a
-  stamped source that is no longer one, `stamped but no longer a source`.
+- Take a file Description's own file first, then each `covers` target,
+  then the targets of the record's other relations, each source once.
+  `applies` and `selects` name the Check ID. A missing target is still a
+  source.
+- A code file's hash covers its exact bytes. A record's meaning hash
+  covers its title, summary and prose, leaving out Checks, relations
+  and the stamp. A [Check's hash](../../spec/checks.md#hash) covers its
+  claim, fails when, holds when, evidence and limits. Changing only
+  Applied by leaves this hash alone.
+- [Drift](../../spec/currency.md#drift) names changed, missing and unstamped
+  sources and the ones stamped but no longer used.
 - A Discipline has no Read against section.
 
 Contract: [currency.md, The Read against section](../../spec/currency.md#read-against),
@@ -265,12 +295,11 @@ Contract: [currency.md, The Read against section](../../spec/currency.md#read-ag
   `intent/assurance/` and `intent/blueprint/`. A record outside its layer's
   folder is an error (`RECORD_FOLDER`).
 - **A Description's path is its place in the code.**
-  `intent/description/<P>.md` is the Description of the file `P`;
-  `intent/description/<P>/README.md` is the Description of the folder `P`;
-  `intent/description/README.md` is the project root's. So
-  `src/scheduler/queue.js` has `intent/description/src/scheduler/queue.js.md`.
-  A code file named exactly `README` cannot have its own: its folder's
-  Description covers it.
+  The file `P` has `intent/description/<P>.md`, as in
+  `intent/description/src/scheduler/queue.js.md`. The folder `P` has
+  `intent/description/<P>/README.md` and the project root has
+  `intent/description/README.md`. A file named exactly `README` needs a
+  `covers` line in its folder's Description.
 - A file Description explains its file and each file it covers. A folder
   Description is brought by every fetch under its folder, but explains only
   the files it covers.
@@ -293,13 +322,13 @@ Contract: [records.md, Placement](../../spec/records.md#placement),
 - **From a path** (Description): each part lowercased, every character other
   than `a`-`z`, `0`-`9`, `_` and `-` replaced with `-`, joined with `.`.
   `tests/reminders/snooze.test.js` gives
-  `description:tests.reminders.snooze-test-js`; `.` gives
+  `description:tests.reminders.snooze-test-js` and `.` gives
   `description:root`.
 - **A name that is taken** gets `-2`, `-3` and so on.
 - **A Discipline's ID** is chosen by its Pack's authors:
   `discipline:<pack>.<name>`, as `discipline:js-async.errors-never-swallowed`.
-- An ID is fixed when the record is created. It does not change when the
-  title changes or the file moves.
+- A record keeps its ID when its title changes or its file moves.
+  Changing a Check's slug gives it a different ID.
 
 Contract: [records.md, IDs](../../spec/records.md#ids).
 
@@ -312,8 +341,8 @@ Discipline, directly in the folder:
 {"name": "js-async", "version": "1.0.0", "title": "Asynchronous JavaScript that fails loudly"}
 ```
 
-- `name` is lower-case letters and digits joined by hyphens; `version` is
-  compared exactly, never ordered; `title` is not blank.
+- `name` is lower-case letters and digits joined by hyphens. `version` is
+  compared exactly, never ordered. `title` is not blank.
 - A release is valid when its manifest is, it holds at least one record, and
   every record is a Discipline of this Pack with no error.
 - Its fingerprint is a hash over each record file's name and bytes, not
@@ -328,12 +357,15 @@ Contract: [packs.md, Pack releases](../../spec/packs.md#release),
 
 ## Report forms and kept reports
 
-`intent checks` writes a form, `intent/.reports/<name>.md`; `intent report`
-moves a filled form to `intent/.reports/kept/<name>.md`. Neither is intent:
-both stay out of the index and out of git. The name is the UTC day and four
-random hexadecimal characters: `2026-05-04-7c1e`.
+[`intent checks`](commands.md#checks) starts a fresh
+`intent/.reports/<name>.md` for a change with paths unless given `--list`
+or `--judge`. The name is the UTC day and four random lowercase hexadecimal
+digits, as in `2026-05-04-7c1e`. A fresh form leaves every earlier form
+intact. Forms and kept reports stay out of the index and out of Git.
 
-**The header**, lines 1 to 3, is `---`, one JSON object, `---`. Never edit it.
+**The header** takes three lines, `---`, one JSON object and `---`.
+`intent checks` writes these members in order. Leave them as written.
+Even a change in their order gives `FORM_HEADER`.
 
 | Member | Value |
 | --- | --- |
@@ -341,35 +373,61 @@ random hexadecimal characters: `2026-05-04-7c1e`.
 | `made` | when it was made, in UTC |
 | `revision` | the commit at HEAD, or `null` |
 | `base` | the commit the change starts from, or `null` when the paths were given |
-| `given` | `true` when the changed paths were given rather than read from git |
-| `uncommitted` | whether the change from git held uncommitted work; `null` when given |
-| `paths` | the changed paths |
-| `change` | the fingerprint of the change: its base and each path's hash |
-| `checks` | the IDs of the Checks the form lists |
+| `given` | `true` for paths given explicitly, `false` for a change read from Git |
+| `uncommitted` | whether the Git change held uncommitted work, or `null` for given paths |
+| `paths` | the changed paths in path order |
+| `change` | a fingerprint of the base or `given`, then each path with the hash of its bytes or `deleted` |
+| `checks` | the Check IDs in form order, each once |
+| `version` | the number `2` |
+| `basis` | one entry per Check, in `checks` order, holding `id`, `claim` and `hash` |
 
-**The body** has `## The change`, `## How to fill this form`, `## Checks` with
-one level-3 block per Check, and `## Handing on`. In each Check's block, fill:
+**The basis** keeps the original claim. Its hash covers the Check ID, all
+six fields, the protected section's name and number, the record's meaning
+and the paths and names of tests in force. Changing Applied by can change
+this hash while leaving the [stamp](#stamps) unchanged. Editing a test
+without changing its path, name or tie leaves the basis alone.
 
-- `**Result.**` `held`, `failed`, `did not decide` or `not applied`. A Check
-  that did not decide was applied, and the evidence was not enough to say;
-- `**Applied by.**` for `held`, `failed` or `did not decide`, `judgment` or a
-  test as `<test file> "<test name>"`; for `not applied`, `nothing`;
-- `**Evidence.**` never empty or `-`;
-- `**Judged by.**` for a judgment that held, failed or did not decide: who
-  decided, or `the author; no other judge`.
+**The body** has `## The change`, `## How to fill this form`, `## Checks`
+with one level-3 block per listed Check, and `## Handing on`.
+
+| Field to fill | Value |
+| --- | --- |
+| `**Result.**` | `held`, `failed`, `did not decide` (applied but inconclusive) or `not applied` |
+| `**Applied by.**` | `nothing` for `not applied`, otherwise `judgment` or `<test file> "<test name>"` |
+| `**Evidence.**` | what you observed or why you could not apply the Check, never blank or `-` |
+| `**Judged by.**` | for a judgment, who judged, or `the author; no other judge` |
 
 A value may continue on the following lines. Under `## Handing on`, each of
 `### Tests that apply Checks` and `### Intent that looked missing, wrong or
 unclear` holds at least one item `- ...`, or `- none`. A test item is
-`- <check id>, <test file> "<test name>"`.
+`- <check id>, <test file> "<test name>"`. You can hand on a test for any
+Check the project currently reads, including one outside this change.
 
-**A kept report** is the form with line 2 rewritten to add `kept` (when it was
-kept), `codeMoved` (whether the change's fingerprint differed by then), and,
-when it did, `changeWhenKept`. Nothing changes it after that.
+If `## Checks` or `## Handing on` appears more than once, Intent reads all
+the sections in file order. Give each listed Check exactly one result block
+across the whole form. A second block for the same ID prevents submission.
 
-Contract: [reports.md, Report forms and kept reports](../../spec/reports.md#forms),
-[The form](../../spec/reports.md#form),
-[How a filled form is read](../../spec/reports.md#filled-form),
+**A kept report** lives at `intent/.reports/kept/<name>.md`. Only the
+JSON line changes. [`intent report`](commands.md#report) appends `kept`
+(the time), `codeMoved` (whether the change fingerprint differed) and,
+if it differed, `changeWhenKept`. The last member, `changedChecks`, lists
+the IDs whose basis changed between making and keeping the form, in
+form order. An empty array means every basis matched. The original
+claims and the agent's results stay as written.
+
+A kept report is final. The source form stays in place, independent of
+the kept file. A form counts as pending only while it has no kept report
+of the same name. Saving the source again cannot amend a report.
+
+A missing basis gives `FORM_HEADER` on line 2. Start a fresh form and
+apply the Checks again. [Reports](commands.md#reports) lists a kept file
+with an incomplete header under `Could not read` and continues with
+the other files.
+
+See [The form](../../spec/reports.md#form),
+[What the form remembers about a Check](../../spec/reports.md#basis),
+[What a result means](../../spec/reports.md#results),
+[How a filled form is read](../../spec/reports.md#filled-form) and
 [The kept report](../../spec/reports.md#kept-report).
 
 ## The index
@@ -393,10 +451,10 @@ intent/description/tests/scheduler/restart.test.js.md:22: error APPLIES_TEST_MIS
 - The form is `<file>:<line>: <severity> <code> <message>`, or
   `<file>: <severity> <code> <message>` for a file or folder as a whole.
 - They are listed by file in path order, then by line, then by code.
-- An error breaks a rule; a warning names something allowed but probably not
-  meant. Validation fails when there is an error.
+- An error breaks a rule. A warning names something allowed but probably
+  unintended. Validation fails when there is an error.
 - One fault gives one diagnostic. Two implementations agree on the code,
-  severity, file and line; the message is prose and may differ.
+  severity, file and line. The message is prose and may differ.
 
-Every code, with its severity and what it points at:
-[project.md, Diagnostics](../../spec/project.md#diagnostics).
+See [Diagnostics](../../spec/project.md#diagnostics) for each code, its
+severity and where it points.

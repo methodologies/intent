@@ -84,8 +84,13 @@ test('a refusal names a value it was given as a JSON string when it holds a line
 
 test('the report refusal names a form file with a space so that running it again reads the same form', async () => {
   const cwd = path.join(tempDir(), 'proj');
-  write(cwd, { 'a.js': 'a\n', 'intent/.reports/my form.md': 'not a form\n' });
+  write(cwd, { 'a.js': 'a\n' });
   await run(cwd, 'start');
+  await run(cwd, 'checks', 'a.js');
+  const dir = path.join(cwd, 'intent/.reports');
+  const file = fs.readdirSync(dir).find((name) => name.endsWith('.md'));
+  const text = fs.readFileSync(path.join(dir, file), 'utf8');
+  write(cwd, { 'intent/.reports/my form.md': text.replaceAll(file.slice(0, -3), 'my form') });
   const r = await run(cwd, 'report', 'my form');
   assert.equal(r.exitCode, 1);
   assert.match(r.text, /\n\nFix each, then run: intent report 'my form'\n$/);
@@ -119,8 +124,9 @@ test('the form and the judge material show the change with a git command that ru
   assert.match(shown.out, /\n\+odd 2\n/);
 
   const j = await run(cwd, 'checks', '--judge', 'behavior:b:holds');
-  const diff = commandIn(j.text, 'git -C ');
-  assert.ok(diff.endsWith(` diff ${head} -- 'src/a b.js' 'src/it'\\''s $x;.js'`), diff);
+  const diff = commandIn(j.text, 'git --literal-pathspecs -C ');
+  assert.equal(commandIn(j.text, 'git -C '), show);
+  assert.ok(diff.endsWith(` diff --relative ${head} -- 'src/a b.js' 'src/it'\\''s $x;.js'`), diff);
   const judged = sh(tempDir(), diff);
   assert.equal(judged.code, 0, judged.err);
   assert.match(judged.out, /\n-one\n\+two\n/);

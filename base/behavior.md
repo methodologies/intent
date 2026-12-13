@@ -1,258 +1,137 @@
 # Writing a Behavior
 
-A Behavior says what the software does for someone. This page says how to
-write one that an agent can build against without guessing: what to settle,
-which questions each shape of Behavior raises, what to leave to other layers,
-and what a weak one lets through. Read [principles.md](principles.md) first:
-this page leans on principles 1 to 5.
+A Behavior describes the outcome a person or another system expects.
+Name the recipient, the event that starts the work and the result the
+recipient can observe. Include the conditions that change the outcome
+and the effects that must never accompany it. Start with
+[the principles](principles.md).
 
-The examples come from a small todo app: a person keeps todos in lists, sets
-reminders on them, and can share a list with other people.
+## Identify the recipient and the outcome
 
-## Start from who gets what
+"Let people snooze a reminder" leaves room for a button that dismisses
+the notification for good. Even "snoozing delays a reminder" admits a
+delay of one second, or a change that delays every reminder in the
+list. Ask what the person would see if somebody built it that way.
 
-Write from the side of the person or system that receives the outcome. Say
-what they get. Never say what is to be built.
+A reminder appears at 09:00. The person taps Snooze at 09:02. One
+program counts ten minutes from the alert and returns the reminder at
+09:10. Another counts from the tap and returns it at 09:12. The person
+can decide between those two outcomes.
 
-- **One outcome per record.** "A reminder fires at its time, once" is one
-  Behavior. Snoozing is another. A record that holds three outcomes is handed
-  whole to an agent that needed one.
-- **The title is the outcome, as a sentence.** "A snoozed reminder comes back
-  ten minutes later, once" tells a reader what is required. "Snooze" tells
-  them a topic.
-- **The first paragraph is a sentence the person would recognise.** Intent
-  shows it wherever the record is listed.
+In Reminders the ten minutes start **at the tap**. Only the snoozed
+reminder changes. It returns once on that phone and the person can
+snooze it again. Completing the todo in the meantime cancels the
+return. What a second phone shows is still open.
 
-Create the record with `intent create behavior "<title>"`. Intent makes the
-ID from the title and never changes it afterwards, so settle the title first.
+Try `intent search snooze` in the project. Read any Behavior that
+looks close. Firing a reminder at its time and snoozing one can change
+independently. Give each outcome its own record. What happens to the
+snoozed reminder when the app is closed belongs with snoozing.
 
-Intent gives the new record two sections, **Outcome** and **Edge cases**, and
-a **Relations** section. The paragraph under the title is the summary: who
-gets what, in a sentence. Outcome says what they get and how it would be
-recognised. Edge cases holds the situations at the limits, what must not
-happen alongside, and what was decided and what was not. Any other heading may
-be added where a Behavior needs one.
+Use `intent create behavior "<title>"` once you can state the outcome
+in the title. Intent makes the ID from it. The ID stays even when you
+edit the title. Write the summary under the title in a sentence the
+person would recognise.
 
-## Settle these, or the code will
+- In **Outcome**, say who starts in which situation, what happens to
+  whom or to what, and by when. Say what the recipient can observe.
+  An entry marked delivered is compatible with a silent phone.
+- In **Edge cases**, give the circumstances that change the answer.
+  Include what must stay as it was, what must never happen alongside
+  the outcome and what is still open.
+- In **Relations**, write `- bounded by <assurance id>` for a quality
+  that applies here, unless the Assurance already names the Behavior
+  with `bounds`. One side is enough.
 
-Whatever a Behavior leaves open, the agent writing code settles in the way
-that was easiest to build.
+Keep a reason where it changes how the outcome is read. If a second
+alert is what makes people mute the app, a duplicate an hour later
+matters too. A date for releasing the feature tells the next agent
+nothing about that.
 
-To settle a thing is to find what the person decided about it, to ask them
-where they have not, and to write what is still open as open. None of it is
-yours to decide. A question the person has not answered yet, written into the
-record as open, has done its work: the agent writing code will ask, where it
-would otherwise have guessed.
+## Find the case that changes the answer
 
-**Who it is for, and when it applies.** A reminder on a todo that was
-deleted, a reminder set for a time already past, a person signed in on two
-phones, an app that was closed when the reminder fell due: each is a
-situation the Behavior covers or does not. An agent cannot tell which from
-silence. Where two situations differ in what the product should do, say what
-it does in each. Where they differ only in how the code gets there, leave them
-out.
+Change one fact at a time. When it changes what the person is entitled
+to expect, write both cases. When it changes only how the code does
+the work, leave that choice open here.
 
-**How it would be recognised from outside the code.** One notification, at
-that time, on the phone that set it. A Behavior recognised only by reading
-the implementation is describing one way to build it.
+### One action can affect several things
 
-**What must not happen alongside.** Snoozing one reminder leaves the others as
-they were. Nothing but the notification is sent. Write the edges a competent
-agent might cross, and stop there. A list of every conceivable exclusion
-buries the three that matter.
+Deleting a list takes it off the screen. Its reminders might still fire
+for todos nobody can see. Ask which todos, reminders and shared copies
+go with the list, and what tells the person it happened. Try a double
+tap, a refusal halfway through and an undo. Which effects survive each?
 
-**What was decided, and what was not.** "A snooze is always ten minutes" is a
-decision, and the next agent should not reopen it. "What the second phone
-shows is not decided" is an open question, and the next agent should not
-answer it by accident.
+For snooze, give the person two reminders. Should the one they left
+alone move too? Try two that are due in the same minute.
 
-Three things look alike in a Behavior and must be kept apart. What the product
-will never do is a lasting exclusion: write it. What nobody has decided is an
-open question: write that it is open. What is simply not built yet is
-neither: a Behavior is not made smaller because the code is behind it.
+### Rights change during a sequence
 
-## The shape of the Behavior tells you what to ask
+An invitation is sent and accepted. Can both people now see the same
+todos? Who could see them before acceptance? Try a withdrawn invitation
+and one accepted while signed in to a different account. Name which
+participant may do what at each step where their rights change.
 
-Most Behaviors have one of six shapes, and each shape hides its gaps in a
-different place. Find the shape, and ask its questions.
+### Acknowledgment and completion happen at different times
 
-### Someone does one thing, and something changes
+For an export, "request received" can appear even when there will
+never be a file. Ask what the person can count on at that moment. How
+do they recognise a ready file, a failure or an expired download?
+When is cancellation still possible? What do they get for asking twice?
 
-Deleting a list. Completing a todo. Snoozing a reminder is this shape too, and
-it is the commonest of the six.
+### The software acts on a schedule
 
-Settle how far the change reaches and what it leaves alone. Deleting a list
-removes its todos: does it remove their reminders, and the copies that other
-members see? Settle what the person sees that tells them it happened. Settle
-what doing it twice does, since a double tap is the most ordinary input there
-is. Settle what happens when it cannot be done: what the person is told, and
-what is left exactly as it was. And settle whether it can be undone, and what
-undoing restores.
+A time arrives and a reminder fires. What counts as the same event
+when a clock goes back, or the app starts twice? What if the app was
+closed, the todo was completed or the person signed out in between?
+A program that handles the first delivery perfectly can be wrong on
+every restart.
 
-"A person can delete a list" is satisfied by taking the list off the screen
-and leaving its reminders to fire for todos nobody can see.
+### A search can leave things out
 
-Ask whether two agents could disagree about how far the change reaches, or
-about what is left when it is refused halfway.
-
-### Someone goes through several steps
-
-Sharing a list: one person invites, another accepts, and both end up seeing
-the same todos.
-
-Settle who each participant is and what each may do, since the inviter, the
-invited and a bystander have different rights. Settle what has to be true
-before the first step. For each step that matters, settle what each person
-can see and do. Then follow the paths that leave the main road: the invitation
-is withdrawn, it expires, it is accepted twice, the person accepts while
-signed in to a different account.
-
-"People can share a list" leaves all of that open. It is satisfied by an
-invitation anyone can accept, for ever.
-
-Ask whether someone could complete every step the Behavior lists and still
-not have what the Behavior says they get.
-
-### Asking for the work and getting the result are separate moments
-
-Exporting every todo to a file: the person asks, the export is prepared, and
-later it is ready.
-
-Being told "your request was received" is not the same as the work having
-been done, and the Behavior must say which the person is entitled to assume.
-Settle the states a person can tell apart, and only those: waiting, ready,
-failed, expired. Settle what cancelling does, and until when it can be
-honoured. Settle what asking twice does: one export or two.
-
-"A person can export their todos" is satisfied by showing a success message
-and discarding the request.
-
-Ask whether the person can tell accepted, completed, recoverable and failed
-apart, wherever the difference matters to them.
-
-### Something happens without anyone asking
-
-A reminder firing is this shape. Nobody presses anything. A time arrives.
-
-Settle what counts as the event, and what counts as the same event again. A
-reminder's time arriving twice, because the clock was adjusted or the app
-restarted, is where "once" is won or lost. Settle what happens when the event
-is late, and what happens when the world changed in between: the todo was
-completed, the list was unshared, the person signed out.
-
-"When a reminder's time comes, the person is notified" leaves the duplicate,
-the late arrival and the completed todo to whoever writes the scheduler.
-
-Ask whether an agent could build the normal delivery correctly and still make
-an unacceptable choice about the event that repeats or arrives after things
-changed.
-
-### Someone looks something up
-
-Searching todos, or listing what is due today.
-
-Settle the population: which todos the search considers, in whose lists, and
-whether completed and archived ones count. Settle what kind of answer it is:
-everything that matches, or the best matches, or the first fifty. Settle the
-order where order matters to the use. And keep three results apart that code
-tends to merge: nothing matched, the source could not be reached, and the
-search did not finish.
-
-"A person can search their todos" does not say what is searched. "All" without
-a population is the commonest gap here.
-
-Ask whether a result could look right while misleading the person about what
-was considered or left out.
+For a search of "all my todos", ask about shared lists, archived items
+and completed work. Does the person get everything that matches, the
+best matches or the first fifty? Where order matters, say which fifty.
+Keep an empty result, an unreachable source and an unfinished search
+apart wherever the person must tell the difference.
 
 ### A rule decides what is allowed
 
-Who may remove a member from a shared list. Which reminders fire for a todo
-that is done.
+"The owner can remove a member" leaves open whether a member can
+remove the owner and whether the last owner can leave. Lay out the
+roles, the action and the state of the list. Give the same action to
+two people on opposite sides of the rule. A program that refuses them
+both can pass a test of the excluded person alone.
 
-Settle every fact the decision turns on: role, ownership, the todo's state,
-the time. Then lay the combinations out. A table with one row per combination
-shows the row nobody thought about, and a row with two answers is a
-contradiction somebody has to resolve. Give every exception a boundary:
-"unless necessary" hands the rule to the implementer.
+## What the other records can tell you
 
-"The owner of a list can remove a member" leaves open whether a member can
-remove the owner, whether the last owner can leave, and what removal does to
-the reminders that member had set.
+Read the record with `intent read <behavior id>`. Follow the written
+connections in either direction as far as the case needs.
 
-Ask whether two agents could read the same facts and reach different outcomes,
-each claiming to follow the record.
+- An [Assurance](assurance.md) can tell you when a reminder counts as
+  accepted and which interruptions it must survive. Give its writer
+  the event and the outcome a person would miss. Ten minutes of
+  snooze is part of the outcome. How late a delivery may be under load
+  is a separate question about the quality of delivery.
+- A [Blueprint](blueprint.md) may reserve sending to one scheduler.
+  The count that matters to the person explains why the team was
+  concerned about two senders. A different route that delivers once
+  can still break the agreement.
+- A [Description](description.md) can show where the time is taken,
+  what a notification contains and where a test stops watching. Make
+  the starting event clear enough that the reader can find it in the
+  code. If the code counts from the first alert, keep the decision
+  about the tap and show the discrepancy.
 
-## From what was said to the record
+A relation can expose a missing decision. It cannot make one. What
+the product will never do, what the person has yet to decide and what
+the code has yet to deliver are three different things. Say which it
+is. An incomplete implementation leaves the Behavior intact.
 
-A person says: "let people snooze a reminder." That is a task, and a hundred
-programs fit it. The work toward the record goes like this.
+## From the outcome to its Checks
 
-The shape is one action that changes something. So how far does it reach? The
-agent asks, and the person says: this reminder only, on the phone where it was
-snoozed. What does the person see? The notification goes away and comes back
-later. How much later? "Ten minutes." Is that a setting? "No, always ten." Can
-the one that came back be snoozed again? "Yes." And if the todo is completed
-in the meantime? The person had not thought of it, thinks, and says it should
-not come back. What does a second phone show? The person does not know yet.
-
-Each answer becomes a sentence the person would recognise, and the last one
-becomes an open question:
-
-```markdown
-- Decided: a snooze is always ten minutes; there is no setting.
-- Not decided: what a person signed in on two phones sees on the second.
-```
-
-Two things the agent did not do. It did not write ten minutes because the code
-it had seen used ten. And it did not settle the second phone by choosing the
-simpler behaviour, though it had one in mind. The record that results is
-shown whole further down this page, and every line of it goes back to
-something the person said.
-
-## What to leave to other layers
-
-- **How it is built.** Queues, tables, modules and file names belong in a
-  Blueprint or a Description. They change more often than the outcome, and a
-  Behavior that names them is out of date the day the code is restructured.
-- **How well and how safely.** "Within five seconds" and "never lost" are
-  Assurances. Name the Assurance in the Relations section with `bounded by`
-  when it already exists as you write.
-- **A second outcome.** Give it its own record.
-- **Reasons that were about timing.** "For the March release" is not part of
-  what the software does. Keep a reason only where it changes how the outcome
-  is read: "once, because a second notification is what makes people mute the
-  app" tells an agent that a duplicate an hour later is as bad as one a second
-  later.
-
-## Its Checks
-
-Each contradiction a competent agent might produce is a candidate for a
-Check. Derive one where the mistake is likely and nothing else would catch it
-([checks.md](checks.md)). The scan for missed reminders that fires them twice
-earns a Check. So does the snooze that resets every other reminder. That the
-notification shows the todo's title probably does not.
-
-## A weak Behavior, and what it lets through
-
-```markdown
-# Snooze
-
-Users can snooze reminders.
-
-## Outcome
-
-Snoozing a reminder delays it.
-```
-
-A program that delays the reminder by one second satisfies this. So does one
-that delays it for ever, one that delays every reminder the person has, and
-one that brings it back on every device. The record names no person, no
-amount, no edge and no failure, and no Check can be derived from it, because
-there is nothing it could be shown to break.
-
-The same Behavior, written: ten minutes, once, the same phone, the other
-reminders untouched, the todo completed meanwhile, and one question left
-openly undecided.
+Cover the Checks in this Reminders record. Find the starting event,
+the count and what happens to other reminders in the prose alone.
+Compare those passages with the demands in each Check.
 
 ```markdown
 ---
@@ -260,33 +139,36 @@ openly undecided.
 ---
 # A snoozed reminder comes back once, ten minutes later
 
-A person who snoozes a reminder is notified of it again ten minutes later, on
-the same phone, and only once.
+Tap Snooze and the reminder returns once on the same phone, ten minutes
+from the tap.
 
 ## Outcome
 
-Snoozing dismisses the notification and schedules it again for ten minutes
-after the moment of snoozing. The second notification can itself be snoozed.
-If the app is closed when the ten minutes end, the notification arrives when
-the app next starts, marked as late.
+Tapping Snooze dismisses the notification. The phone shows the reminder
+once more, ten minutes after the tap. The person can snooze it again.
+If the app is closed when the ten minutes end, the reminder returns
+when the app next starts, marked as late.
 
 ### Check once-after-ten-minutes
 
-**Claim.** A snoozed reminder notifies exactly once more, ten minutes after
-the snooze.
+**Claim.** With the app running and the todo still open, one snooze
+brings that reminder back once, ten minutes from the tap.
 
-**Holds when.** One notification for that reminder arrives between ten minutes
-and ten minutes five seconds after the snooze, and none follows in the next
-hour. The count, one, comes from this record.
+**Holds when.** After the first alert at 09:00 and a tap at 09:02, the
+next alert for this reminder comes at 09:12. Outcome starts the ten
+minutes at the tap. No further alert follows during the observation.
 
-**Fails when.** It comes back twice, once from the snooze timer and once from
-the original schedule. It never comes back, because snoozing deleted it. It
-comes back at once. Or it comes back on every phone the person is signed in on.
+**Fails when.** The alert comes early, arrives late, never returns or
+returns again without a second tap. Counting from 09:00 would give 09:10.
 
-**Evidence.** A test that fires a reminder, snoozes it, advances the clock by
-an hour, and counts the notifications for that reminder with their times.
+**Evidence.** With no further tap, record notifications by reminder
+from the first alert. Advance the app clock to one millisecond before
+the due time, then to the due time. Compare the count at each step.
+Keep observing for an hour after the return to catch another send.
 
-**Limits.** Says nothing about a snooze taken while the phone is offline.
+**Limits.** The test observes the app clock and notifier. It leaves
+later repeats, display time on a phone, a closed app, another snooze
+and a second phone unexamined.
 
 **Applied by.** test
 
@@ -295,18 +177,26 @@ an hour, and counts the notifications for that reminder with their times.
 - Snoozing one reminder leaves every other reminder as it was.
 - A reminder whose todo is completed during the ten minutes does not come
   back.
-- Decided: a snooze is always ten minutes; there is no setting.
-- Not decided: what a person signed in on two phones sees on the second.
+- The delay is fixed at ten minutes. There is no setting.
+- The team has yet to decide what a person signed in on two phones
+  should see on the second phone.
 
 ### Check others-untouched
 
 **Claim.** Snoozing one reminder changes no other reminder.
 
-**Fails when.** Another reminder of the same person is delayed, dismissed or
-fired by the snooze, as when the snooze reschedules everything that is due.
+**Holds when.** The other reminders keep their own due times and
+delivery state. The one that already fired stays quiet. The one still
+waiting fires once at its original time.
 
-**Evidence.** A test with two reminders due in the same minute, which snoozes
-one and reads the time and the state of the other.
+**Fails when.** A different reminder is delayed, dismissed or sent again,
+as when the snooze reschedules every reminder.
+
+**Evidence.** Let A and B fire together and leave C due later. Record B
+and C before snoozing A and compare them immediately afterwards. Count
+each one's notifications separately through C's original due time.
+
+**Limits.** This leaves the timing of A's return to the Check in Outcome.
 
 **Applied by.** test
 
@@ -315,11 +205,83 @@ one and reads the time and the state of the other.
 - bounded by assurance:no-reminder-shown-set-ever-lost
 ```
 
-## What no check sees
+## Challenge the two Checks
 
-- Whether the outcome is what the person wants. Only they can say, shown the
-  record.
-- Whether a situation that matters is missing. Intent cannot know that a
-  second phone exists.
-- Whether a sentence rules anything out.
-- Whether something written as decided was ever decided.
+Take the same reminder A on the same phone. The app stays open, the
+todo stays unfinished and there is one tap at 09:02 unless the row
+says otherwise. Compare what a person receives with what **Outcome**
+and **Edge cases** say.
+
+| What happens after the tap | What the Check must distinguish |
+| --- | --- |
+| A returns at 09:12, once. | The ten minutes start with the tap. |
+| A returns at 09:10, once. | Counting from the 09:00 alert could do this. A test that taps at 09:00 would miss the mistake. |
+| A returns at 09:12 and 09:22 with no further tap. | The first return was right. The second breaks "once". |
+| A returns at 09:12, is snoozed again immediately and returns at 09:22. | Both returns are due. Counting two without recording the second tap would fail a permitted program. |
+| The person completes the todo at 09:11 and A returns at 09:12. | Completing the todo rules out even the first return here. |
+
+**Count by reminder and by snooze.** Record the first alert, the tap
+and every subsequent delivery. In Reminders, the scheduler gets a
+tick at 09:11:59.999, then one at 09:12. If the clock jumps from eight to
+ten, a scheduler that sends on the next tick can hide a nine-minute
+delay. Record times and identities as notifications arrive. A later
+look at the screen can miss one the person already dismissed.
+
+**Give each number a source.** The person chose ten minutes. The test
+observes sends to the notifier on the app's clock. Measuring the delay
+until the phone displays the alert would require another observation.
+The test watches for an hour after the return to catch repeats. A
+repeat after that hour would still violate the Behavior.
+
+**Read the failures for hidden decisions.** Calling delivery on every
+phone a failure settles the question about the second phone just as
+surely as demanding silence there. Confine the Check to the phone on
+which the person tapped. Leave what other phones do open until the
+person decides.
+
+### What must stay put
+
+Snooze A with B due alongside it and C due later. A returns on time.
+Did B fire again? Was C moved to A's new time? Keep the original times
+and deliveries for comparison. Observe through C's original due time.
+The right total could be A twice and C never.
+
+The sentence about other reminders in **Edge cases** supplies the
+answer. Put the Check there. It can fail while the one under
+**Outcome** holds, and each needs evidence the other can do without.
+That is a reason to [give them separate Checks](checks.md#one-claim-or-several).
+Write `test` for each because a test could decide it, even before one
+exists.
+
+## Check the paths that select each claim
+
+In Reminders, try the file holding the delay and the code that sends
+the notification separately.
+
+```sh
+intent read behavior:snoozed-reminder-comes-back-once:once-after-ten-minutes
+intent checks --list src/reminders/snooze-times.js
+intent checks --list src/scheduler/scheduler.js
+intent checks --list src/notify/notifier.js
+```
+
+Give the answer from Read to [another reader](judge.md). Have them
+start with the section the Check protects and try both 09:22 cases.
+
+Look at the reasons in the listings. The snooze Description covers
+the delay file and serves this Behavior. The scheduler and the
+notifier serve it too. A notifier that remembers every ID it has seen
+could suppress the legitimate return. A Blueprint can also say
+`serves`. The Behavior writes none of those lines back.
+
+Follow the named test to its assertions. In `comes back once`, look
+for the two minutes between the alert and the tap, then for the
+observation at the notifier. Only a test that decides the whole
+claim earns an [`applies` line](description.md#the-description-of-a-test-file).
+
+If a new caller could get the delay wrong, try its path alone.
+If the code serves the Behavior, say so in its Description. Where
+that risk reaches even files yet to be written, a folder can
+[select the Check](description.md#get-a-check-to-a-new-file).
+A rule for `once-after-ten-minutes` alone leaves out `others-untouched`.
+Look for that Check too where the caller could affect B and C.

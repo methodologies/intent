@@ -1,43 +1,63 @@
 ---
 {"id":"blueprint:every-way-gesture-ends-early"}
 ---
-# Every way a gesture ends early discards it
+# Only the pointer that started a drag can finish it
 
-A pointer gesture previews until its own pointer is released; any other ending throws the preview away, including endings the browser does not report as a pointer event.
+A drag previews a single mark. If the browser interrupts the gesture
+or the artist abandons it, the preview disappears without an edit.
 
 ## Decision
 
-The browser code holds at most one gesture at a time, keyed by its pointer ID, and captures that pointer. Releasing that pointer commits the gesture as one model edit. Escape, pointercancel, lostpointercapture and window blur each cancel it: the preview is dropped, the capture released, and the canvas redrawn from the document. Choosing another tool, zooming or fitting, opening help, New, Try an example, Open project, and every edit cancel it the same way first. Fill and the eyedropper act on pointerdown and hold no gesture.
+Capture one pointer and keep its ID. Ignore a second pointer during
+the drag. Releasing the captured pointer commits one edit. Fill and
+the eyedropper act on pointer down and have no drag to finish.
+
+Escape, `pointercancel`, `lostpointercapture` and window blur cancel
+the gesture. Discard the preview, release any remaining capture and
+redraw the canvas from the document.
+
+Cancel first when switching tools, zooming, fitting the view, opening
+help, starting New, trying an example, opening a project or making
+another edit.
 
 ### Check blur-and-lost-capture-discard
 
-**Claim.** Window blur or lost pointer capture during a drag discards the
-gesture: the canvas, the document and its history are as they were before the
-drag began.
+**Claim.** Window blur and loss of pointer capture each discard the
+drag without changing the canvas, document or history.
 
-**Fails when.** After the window loses focus, or the pointer's capture is
-lost, in the middle of a drag, preview pixels remain, the document gained a
-mark, or Undo or Redo reaches something it did not reach before.
+**Holds when.** After either interruption the drawing matches the
+one before the drag. The same edits remain available to Undo and Redo.
 
-**Evidence.** A test that blurs the window in the middle of a drag, and one
-that takes the pointer's capture away, and after each compares the canvas
-image, the autosaved document, the history counter and whether Redo is
-available with those from before the drag.
+**Fails when.** A preview remains, a mark enters the document or a
+history step appears or disappears, including after a late release.
+
+**Evidence.** Begin with an edit available to redo. Save the canvas
+image, autosaved document and history position. Start a drag, confirm
+the preview, then blur the window. Compare all three after the blur
+and after releasing the pointer. Exercise Undo and Redo. Repeat from
+the same starting state with loss of pointer capture.
+
+**Limits.** These interruptions leave Escape and pointer cancellation
+to the Behavior for canceled gestures.
 
 **Applied by.** test
 
 ## Why
 
-Browsers end pointers on their own: a touch turns into a scroll, a system gesture takes over, a pen leaves range. An artist can also abandon a drag from the keyboard or by leaving the window, and must not come back to a committed half-shape. Treating every ending but the release of the same pointer as a cancellation keeps one rule for all of them.
+A browser can turn a touch into a scroll, a system gesture can take
+over and a pen can leave range. The artist can also leave the window
+mid-drag. Only the release of the original pointer signals completion.
 
 ## Rejected
 
-- Committing on pointerup alone and ignoring the other endings: a pointer the browser canceled leaves a half-made edit on screen, or commits one the artist never finished.
-- Committing an interrupted gesture as far as it went: the artist never released it, so it is not what they meant.
+Waiting indefinitely for release risks leaving a preview on screen.
+Committing the partial gesture turns an interruption into an edit.
 
 ## Cost accepted
 
-A drag interrupted by switching windows is lost and must be drawn again. A second pointer is ignored while a gesture is held, so there is no multi-touch drawing. Touch and pen input are handled with capture and cancellation, but have not been tried on physical touch or pen hardware, or in engines other than Chromium.
+An artist who switches windows mid-drag has to redraw the mark.
+The studio accepts one drawing pointer at a time. Physical touch and
+pen hardware and engines other than Chromium remain unexamined.
 
 ## Relations
 
@@ -45,4 +65,4 @@ A drag interrupted by switching windows is lost and must be drawn again. A secon
 
 ## Read against
 
-- behavior:canceled-gesture-leaves-nothing sha256:0f128fd9d4187cec
+- behavior:canceled-gesture-leaves-nothing sha256:27d2151e3fcde305

@@ -2,7 +2,7 @@
 export { fetch } from './fetch.mjs';
 export { search } from './search.mjs';
 export { read } from './read.mjs';
-export { checks } from './checks.mjs';
+export { checks, changeForCheck } from './checks.mjs';
 export { report, assessForm } from './report.mjs';
 export { start } from './start.mjs';
 export { create } from './create.mjs';
@@ -29,4 +29,4 @@ export { score, stem, terms } from './words.mjs';
 export { rank, stems, queryStems, fieldsOf, proseOf, unique, sentences, excerpt } from './rank.mjs';
 export { outOfDate, count } from './answer.mjs';
 export { explains, howApplied } from './render.mjs';
-export { readForm, changeFingerprint, formText, keptText } from './form.mjs';
+export { readForm, changeFingerprint, reportBasis, formText, keptText } from './form.mjs';

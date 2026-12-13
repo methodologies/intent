@@ -1,21 +1,20 @@
 # The project
 
-Spells out [SPEC.md](SPEC.md) for the project: the `intent/` folder and the contract that owns
-each path in it, the text and the paths everything is read by, the project file, what counts as
-code, the index, the rules every operation follows, Start and Validate, and every diagnostic.
+A project stores its records, settings and local state under `intent/`.
+The project file identifies the code roots and adopted Packs. Start
+creates that structure. Validate reports faults in it.
 
-These contracts give each rule a reader checks, with the diagnostic it reports when the rule is
-broken. Two readers that follow them read the same records, Checks and relations from the same
-files, compute the same hashes and report the same diagnostics, compared by code, severity, file
-and line. Each operation is defined once, and the command line and the MCP server return its text
-unchanged.
+Given the same files, two conforming readers must produce the same
+records, Checks, relations and hashes. Compare diagnostics by code,
+severity, file and line. The CLI and MCP server return each operation's
+text unchanged.
 
-Each section says which lines of the model it spells out: `M<n>` is line n of
-[SPEC.md](SPEC.md). A section the model does not imply says so.
+In each citation, `M<n>` is line n of
+[SPEC.md](SPEC.md). Sections with additional rules identify them explicitly.
 
 <a id="words"></a>
 
-## The words the contracts share
+## Shared terms
 
 | Word | Where it is defined |
 | --- | --- |
@@ -41,23 +40,20 @@ Each section says which lines of the model it spells out: `M<n>` is line n of
 
 ## The folder
 
-From the model: M262–277.
+From the model: M341–356.
 
-Each path, and the contract that owns it:
+| Location under `intent/` | Governing rules |
+| --- | --- |
+| `intent.json` | [Project file](#project-file) |
+| `behavior/`, `assurance/`, `blueprint/`, `description/` | [Record files](records.md#record-file), [placement](records.md#placement) and [IDs](records.md#ids) |
+| `discipline/<pack>/` | [Adopted copy](packs.md#adopted-copy) |
+| `.reports/` | [Forms and kept reports](reports.md#forms) |
+| `.index/` | [Index](#index) |
+| `.gitignore` | [Start](#start) |
 
-- **`intent/intent.json`**: [§project-file](#project-file)
-- **a record file** under `behavior/`, `assurance/`, `blueprint/` or `description/`:
-  [records.md §record-file](records.md#record-file); where it sits,
-  [records.md §placement](records.md#placement); its ID, [records.md §ids](records.md#ids)
-- **a Check block** in a record: [checks.md §check-block](checks.md#check-block)
-- **the Relations section** of a record:
-  [relations.md §relations-section](relations.md#relations-section)
-- **the Read against section** of a record:
-  [currency.md §read-against](currency.md#read-against)
-- **`intent/discipline/<pack>/`**: [packs.md §adopted-copy](packs.md#adopted-copy)
-- **`intent/.reports/`**: [reports.md §forms](reports.md#forms)
-- **`intent/.index/`**: [§index](#index)
-- **`intent/.gitignore`**: [§start](#start)
+A record can contain [Check blocks](checks.md#check-block),
+[Relations](relations.md#relations-section) and, where allowed,
+[Read against](currency.md#read-against).
 
 ```text
 intent/
@@ -72,37 +68,33 @@ intent/
   .reports/                   report forms, and kept reports in .reports/kept/
 ```
 
-The project root is the nearest folder, starting from the folder an operation
-starts in and moving to each parent, that holds `intent/intent.json` as a
-regular file.
+Find the project root by walking up from the operation's start folder.
+Stop at the first folder that contains `intent/intent.json` as a regular
+file. Read that file and the five layer folders as intent. Under `intent/`
+the only other files Intent uses are `.gitignore` for Start, the index
+and the forms and kept reports used by report operations.
 
-Intent reads `intent/intent.json` and the files under the five layer folders
-as intent. Besides them it reads in `intent/` only `intent/.gitignore`, which
-Start reads to add the lines it lacks, the index, and the report forms and
-kept reports that the report operations name. While reading the layer folders:
+Apply these rules at the top of `intent/` and within the layers.
 
-- An entry whose name begins with `.` is skipped, at any depth, with no
-  diagnostic. So `.index/`, `.reports/`, `.gitignore` and `.DS_Store` are never
-  read as intent.
-- A symbolic link is not followed and is `FILE_SYMLINK`.
-- A regular file whose name ends in `.md` is a record file.
-- Any other file is `FILE_UNEXPECTED` and is not read.
-- A layer folder that does not exist holds nothing.
+- Skip names starting with `.` at any depth without a diagnostic.
+- Report `FILE_SYMLINK` for a symbolic link, including one named after a
+  layer. Never follow it.
+- Report `FILE_UNEXPECTED` for any other entry directly under `intent/`
+  except the project file and layer folders. Ignore its contents.
+- Treat a missing layer folder as empty. Within a layer, read regular
+  files ending in `.md` as records. Report `FILE_UNEXPECTED` for any
+  other file and skip it.
 
-An entry directly in `intent/` whose name does not begin with `.`, other than
-`intent.json` and the five layer folders, is not read: a symbolic link is
-`FILE_SYMLINK`, even one named as a layer folder, and any other entry is
-`FILE_UNEXPECTED`.
-
-Folders under `behavior/`, `assurance/` and `blueprint/` may nest to any depth;
-file names there are free. Under `description/` a record's path is its place in
-the code (see [records.md §placement](records.md#placement)). Under `discipline/` each folder is one Pack's copy.
+Behavior, Assurance and Blueprint files may have any name and nest to any
+depth under their respective layer folders. A Description's path
+[places it in the code](records.md#placement). Each direct subfolder
+of `discipline/` holds one Pack's copy.
 
 <a id="text"></a>
 
 ## Text
 
-From the model: M276.
+From the model: M355–356.
 
 **Characters.** A character is a Unicode scalar value. Lengths and bounds in
 characters count scalar values.
@@ -127,10 +119,12 @@ so a JSON file that begins with one is not valid JSON. Intent writes UTF-8
 with no byte order mark.
 
 **Lines.** The text is split into lines at each LF (U+000A). A CR (U+000D)
-immediately before an LF is removed with it; any other CR is an ordinary
-character. When the text ends with an LF, no empty line follows it, and
-empty text has no line. Lines are numbered from 1. Intent writes LF line endings, and every file it writes ends
-with an LF.
+immediately before an LF is removed with it. Every other CR counts as
+an ordinary character. When the text ends with an LF, no empty line follows it, and
+empty text has no line. Lines are numbered from 1. Intent writes LF line
+endings and a final LF. When [Follow](currency.md#follow) edits paths or
+[Report](reports.md#kept-report) replaces a header, it preserves the
+original byte order mark, line endings and presence or absence of a final LF.
 
 **Hashes.** `sha256(b)` is the SHA-256 digest of the bytes `b` as 64
 lowercase hexadecimal characters. `short(b)` is the first 16 characters of
@@ -145,22 +139,21 @@ equal is not valid JSON for Intent.
 
 Not in the model: the contract adds this.
 
-A project path names a file or folder relative to the project root, the folder
-that holds `intent/`. It is text that:
+A project path names a file or folder relative to the project root.
+Separate components with `/`. Require at least one component. Reject
+empty components (including a leading or trailing `/`) and components
+named `.` or `..`. Reject `\` and characters U+0000 through U+001F
+or U+007F anywhere in the path.
 
-- is not empty and does not begin or end with `/`;
-- contains no `\`, no NUL and no character U+0001 to U+001F or U+007F;
-- consists of components separated by `/`, none of them empty, `.` or `..`.
-
-The project root itself is written `.`, and only where a rule allows it. A
-project path is compared exactly and is case-sensitive. A path is under a
-folder `F` when it begins with `F/`; every path is under `.`.
+Write `.` alone for the project root only where a rule allows it. Compare
+paths exactly, including case. A path lies under folder `F` when it begins
+with `F/`. Every project path lies under `.`.
 
 <a id="project-file"></a>
 
 ## The project file
 
-From the model: M253–254, M266.
+From the model: M331–334, M345.
 
 `intent/intent.json` is a JSON object with exactly the members `name`, `code`
 and `packs`.
@@ -201,48 +194,44 @@ and `packs`.
   - `version` is a Pack version;
   - `fingerprint` is `sha256:` followed by 64 lowercase hexadecimal characters;
   - `applies` is an array of globs (`GLOB_INVALID` for each that is not one).
-    An empty `applies` is `PACK_APPLIES_EMPTY`: the Pack applies nowhere, so no
-    fetch brings its Disciplines.
+    An empty `applies` is `PACK_APPLIES_EMPTY`. No path matches the Pack by
+    scope. A linked `practice` can still lead to one of its Disciplines.
 
 Text that is not valid JSON, or valid JSON with a repeated member name, is
 `PROJECT_JSON`. A value that is not an object is `PROJECT_OBJECT`. Each
 missing member is `PROJECT_FIELD_REQUIRED` and each member not named here is
 `PROJECT_FIELD_UNKNOWN`.
 
-**When it cannot be read.** Every operation but Adopt still runs; Adopt
-refuses, as How Intent writes it says below. A project file that is
-not valid UTF-8, not valid JSON, or not an object, is read as `{"name": <the project root's
-folder name>, "code": ["."], "packs": []}`. Otherwise each member that is
-missing or breaks its rule takes that default, each code root that breaks its
-rule is left out, and each adoption that breaks a rule is left out.
+**Recovery.** For invalid UTF-8, invalid JSON or a value other than an
+object, use the project root's folder name, `["."]` and `[]` as the
+values of `name`, `code` and `packs`. For a readable object, apply these
+defaults only to missing or invalid members. Omit individual code roots
+and adoptions that break their rules. Retain the diagnostics.
 
-**How Intent writes it.** Start and Adopt write the whole file as JavaScript's
-`JSON.stringify(value, null, 2)` followed by an LF, with members in the order
-`name`, `code`, `packs` and, in each adoption, `name`, `version`,
-`fingerprint`, `applies`. Adopt appends a new adoption at the end of `packs`
-and keeps an updated one where it was. Adopt refuses when reading the project
-file itself gives an error, since it would rewrite the file: `FILE_UTF8`, any
-`PROJECT_*`, `CODE_ROOT_INVALID`, `PACK_ENTRY`, `PACK_REPEATED` or
-`GLOB_INVALID`. `PACK_COPY_MISSING` and `PACK_COPY_CHANGED` do not stop it,
-since adopting again fixes them.
+**Writing.** Start and Adopt write the whole file with JavaScript's
+`JSON.stringify(value, null, 2)` followed by an LF. Order the top-level
+members as `name`, `code`, `packs` and each adoption's members as `name`,
+`version`, `fingerprint`, `applies`. Append a new adoption to `packs`.
+Update an existing adoption in place. [Adopt](packs.md#adopt) refuses
+to rewrite a project file with errors. Other operations can read the
+project using the recovery rules above.
 
 <a id="code-files"></a>
 
 ### Code files
 
-From the model: M266.
+From the model: M345.
 
-The code files are the files Intent treats as the project's code. A project
-path `P` is a code file when all of these hold:
+Treat project path `P` as code only when it meets all six conditions.
 
-1. `P` names a regular file in the working tree; a symbolic link is not one.
+1. `P` names a regular file in the working tree. Exclude symbolic links.
 2. `P` is a code root, or is under one.
 3. `P` is neither `intent` nor under `intent/`.
 4. No component of `P` begins with `.`, and no component is `node_modules`.
-5. When the project root is inside a git working tree that does not ignore
-   `intent/intent.json`: `P` is one of the paths that
+5. If the project lies in a Git working tree that tracks or allows
+   `intent/intent.json`, `P` must appear in the output of
    `git ls-files --cached --others --exclude-standard`, run in the project
-   root, prints. Otherwise this condition holds for every file.
+   root. Otherwise every file meets this condition.
 6. The first 8,000 bytes of the file contain no NUL byte.
 
 A file is explained when a file Description is placed at it or a Description
@@ -252,37 +241,40 @@ covers it (see [records.md §descriptions](records.md#descriptions)).
 
 ### Globs
 
-From the model: M254.
+From the model: M169, M212–217, M331–334.
 
-A glob is a project path in which components may hold wildcards: `*` matches
-any run of characters, empty included, within one component; `?` matches one
-character within one component; a component that is exactly `**` matches zero
-or more whole components. Every other character matches itself. A glob that is
-not a project path once its wildcards are read as ordinary characters, or that
-has a component holding `**` and anything else, is `GLOB_INVALID`. A glob
-matches a project path when it matches the whole path: `src/**/*.js` matches
-`src/a.js` and `src/x/y/a.js`, and not `src/a.ts` or `lib/a.js`.
+Match a glob against the whole path. Treat all characters literally
+except these wildcards.
 
-A Pack applies to a path when one of its globs matches the path or, for a
-folder, matches a code file under the folder.
+| Wildcard | Matches |
+| --- | --- |
+| `*` | Zero or more characters within one component |
+| `?` | One character within one component |
+| `**` | Zero or more whole components |
+
+Require a valid project path when treating wildcards as ordinary
+characters. A component containing `**` must consist of just those two
+characters. For an invalid glob report `GLOB_INVALID` in a Pack adoption
+and `RELATION_LINE` in a folder's `selects`.
+
+For example, `src/**/*.js` matches `src/a.js` and `src/x/y/a.js`.
+It excludes `src/a.ts` and `lib/a.js`. A Pack applies to a path when one
+of its globs matches the path or, for a folder, a code file under it.
 
 <a id="index"></a>
 
 ## The index
 
-From the model: M72–74, M194, M272.
+From the model: M84–86, M260–261, M351.
 
-The index lives in `intent/.index/`. It is derived from the files these contracts
-describe and holds nothing else; its format is not part of them. An implementation
-guarantees that:
+Intent derives `intent/.index/` entirely from the files described here.
+Each implementation chooses the format. An answer must agree with a fresh
+read of the files at the start of the operation, even after the index
+has been deleted.
 
-- every answer is the one the files give at the moment of the operation, with
-  or without the index, so deleting `intent/.index/` changes no answer;
-- the index is refreshed whenever an operation finds that a record file, the
-  project file or a code file it depends on has changed;
-- an index that cannot be written, or that is unreadable, is rebuilt or
-  bypassed, and never stops an operation;
-- the index never holds reports, so rebuilding it never removes one.
+Refresh the index when a dependency changes. Rebuild or bypass an
+unreadable or unwritable index. An index fault must never block an
+operation. Keep reports outside the index so rebuilding it preserves them.
 
 <a id="operations"></a>
 
@@ -294,56 +286,54 @@ guarantees that:
 
 Not in the model: the contract adds this.
 
-Every operation runs from a start folder: the working directory for the
-command line, and the server's folder for the MCP server. Except Start and
-Guide, an operation first finds the project root by walking up from the start
-folder (see [§folder](#folder)); when there is none it is refused with
-`NO_PROJECT`. A path an operation is given is resolved against the start
-folder and then taken relative to the project root, with `/` as the separator.
+Use the working directory for the CLI and the server's folder for MCP.
+Except for Start and Guide, [find the project root](#folder) first.
+Refuse with `NO_PROJECT` if there is none. Resolve path arguments from
+the start folder, then express them relative to the project root with
+`/` as the separator.
 
 <a id="outcomes"></a>
 
 ### Outcomes
 
-From the model: M198–200.
+From the model: M265–267.
 
-Each operation ends in one of three outcomes:
+| Outcome | CLI exit | Meaning |
+| --- | --- | --- |
+| answer | 0 | The operation succeeded. Give the result, the next action and the limits of the answer. |
+| findings | 1 | The operation ran and found work to do. Examples include validation errors, a report that needs correction and moves Follow could not resolve. |
+| refused | 2 | The operation could not run as asked. It writes nothing. |
 
-- **answer**: it did what was asked. Its text opens with what it holds and
-  what to do next, and closes with its limits.
-- **findings**: it ran, and what it found must be acted on before the work is
-  done: validation errors, a refused report, moves Follow could not resolve.
-- **refused**: it could not run as asked: bad arguments, no project, no way to
-  tell where the change starts, or an input it must not act on. A refusal
-  writes nothing. Its text is one line `error <CODE> <message>`, for each
-  reason, followed by a line saying what to do instead. A value the message
-  names as it was given, such as an argument, an ID, a token, a path or the
-  folder the operation started in, is named as a JSON string when it holds a
-  character U+0000 to U+001F or U+007F, so that each reason stays one line.
+A refusal gives one line `error <CODE> <message>` per reason, then a
+line explaining how to proceed. Print a value from the input or
+environment as a JSON string if it contains U+0000 through U+001F or
+U+007F. This keeps each reason on one line, including arguments, IDs,
+tokens, paths and start folders.
 
-The command line exits 0, 1 and 2 for these. A read is never refused because
-intent is broken: it answers what it can, names what it could not read, and is
-an answer.
+Faults in records alone never block a read. Return an answer with what
+Intent could read and name the omissions.
 
 | Refusal code | When |
 | --- | --- |
 | `NO_PROJECT` | no `intent/intent.json` in the start folder or above it |
 | `ARGS` | an unknown option, a missing or malformed value, a repeated option that does not repeat, or the wrong number of arguments |
-| `CHANGE_NO_GIT` | the change must come from git, and the project root is not in a git working tree |
-| `CHANGE_IGNORED` | the repository holding the project ignores `intent/intent.json`, so git cannot say what changed in it |
+| `CHANGE_NO_GIT` | the change must come from Git, and the project root is not in a Git working tree |
+| `CHANGE_IGNORED` | the repository holding the project ignores `intent/intent.json`, so Git cannot say what changed in it |
 | `CHANGE_REV_UNKNOWN` | `--base REV` names no commit |
 | `CHANGE_NO_COMMIT` | HEAD has no commit yet |
 | `CHANGE_DETACHED` | HEAD is detached |
 | `CHANGE_NO_DEFAULT_BRANCH` | no default branch |
-| `CHANGE_SHALLOW` | the change must come from git without `--base`, and the repository is shallow |
-| `CHANGE_NO_BASE` | git finds no commit where the branch left the default branch |
+| `CHANGE_SHALLOW` | the change must come from Git without `--base`, and the repository is shallow |
+| `CHANGE_NO_BASE` | Git finds no commit where the branch left the default branch |
+| `CHANGE_READ` | a required Git listing, revision or file needed to compare a change could not be read |
+| `FORM_WRITE` | a fresh form or kept report could not be written |
 | `MORE_STALE` | a `--more` token does not belong to the answer the same arguments now give |
 | `ID_UNKNOWN` | an ID that must name a known record or a Check names none |
 | `STAMP_NOT_RECORD`, `STAMP_DISCIPLINE`, `STAMP_NO_SOURCES`, `STAMP_SOURCE_MISSING`, `STAMP_SECTION` | see [currency.md §stamp](currency.md#stamp) |
 | `START_EXISTS`, `START_CODE_ROOT` | see [§start](#start) |
 | `CREATE_LAYER`, `CREATE_TITLE`, `CREATE_PATH`, `CREATE_PLACE_TAKEN` | see [records.md §create](records.md#create) |
 | `JUDGE_NOT_IN_CHANGE` | see [relations.md §checks-for-a-change](relations.md#checks-for-a-change) |
-| `FORM_MISSING`, `FORM_KEPT` | see [reports.md §report](reports.md#report) |
+| `FORM_MISSING`, `FORM_KEPT`, `FORM_EDITED` | see [reports.md §report](reports.md#report) |
 | `ADOPT_RELEASE`, `ADOPT_PROJECT` | see [packs.md §adopt](packs.md#adopt) |
 | `GUIDE_TOPIC` | see [presentation.md §guide](presentation.md#guide) |
 
@@ -351,114 +341,97 @@ an answer.
 
 ### Reading intent
 
-From the model: M72–74, M199–200.
+From the model: M84–86, M265–267.
 
-Every operation reads the files as they are at its start, through the index
-when it is current (see [§index](#index)). Reading intent writes nothing
-but the index. A record that is known takes part with whatever of it could be
-read: an empty title is shown as `(no title)`, an empty summary as
-`(no summary)`, and only its Checks that are read are handed out. A record
-file that is not a record, and a Check that is not read, take no part; their
-diagnostics say so.
+Read the files as they stand at the start of the operation. A read can
+update the [index](#index) unless the operation forbids it. Include the
+readable parts of each known record. Use `(no title)` or `(no summary)`
+for empty values. Omit unknown records and unread Checks. Report the
+diagnostics that explain their absence.
 
 <a id="start"></a>
 
 ## Start
 
-From the model: M182.
+From the model: M248.
 
-**Takes** `--code-root PATH`, any number of times: a file or folder holding
-code. It starts in the start folder and does not walk up.
+**Input.** Start works in the start folder and never searches its
+parents. Accept `--code-root PATH` once per file or folder of code.
 
-**Refuses** with `START_EXISTS` when `intent/intent.json` already exists
-there, and with `START_CODE_ROOT` for a code root that does not exist, is not
-inside the start folder, is `intent` or under it, or, taken relative to the
-start folder, is neither `.` nor a project path. A code root holding a
-character U+0000 to U+001F or U+007F is named in its refusal as a JSON string,
-so that each reason stays one line.
+**Refusals.** Report `START_EXISTS` if `intent/intent.json` exists there.
+Report `START_CODE_ROOT` for each path that is missing, lies outside the
+start folder, names `intent` or a descendant, or resolves to neither
+`.` nor a project path. The general `ARGS` and one-line refusal rules
+apply.
 
-**Writes**, creating only what does not exist and changing nothing that does,
-except that it appends to an existing `intent/.gitignore` the lines it lacks:
+**Writes.** Preserve existing records and directories.
 
-- `intent/intent.json`: `name` the start folder's name, `code` the code roots
-  given, in the order given, each once, or `["."]` when none is given, and
-  `packs` empty, written as [§project-file](#project-file) says;
-- the folders `intent/behavior/`, `intent/assurance/`, `intent/blueprint/`,
-  `intent/description/` and `intent/discipline/`;
-- `intent/.gitignore` holding the lines `/.index/` and `/.reports/`, or, when
-  it exists, those of the two lines it lacks, appended.
+1. Write the [project file](#project-file). Use the folder name for
+   `name`, each distinct root in input order for `code` (default
+   `["."]`) and `[]` for `packs`.
+2. Create missing `behavior/`, `assurance/`, `blueprint/`, `description/`
+   and `discipline/` folders under `intent/`.
+3. Add `/.index/` and `/.reports/` to `intent/.gitignore`. Create the
+   file if missing. Append only lines it lacks.
+4. Read the project, including any existing records, for the first
+   Gaps listing. This read can create or update the index. Start reads
+   no change. Use Validate for diagnostics on existing records.
 
-Then it reads the project for the first work, and that reading writes the
-index, `intent/.index/`, as every reading of intent does (see
-[§index](#index)).
+**Response.** Print `Created intent/ for <name>.` Under `Wrote:` list
+each path created or appended to in the order above. Include
+`intent/.index/` only when the folder first appeared during that read.
+If Gaps found unexplained code, show its items under `Code nobody
+explains:`. End with the following instruction.
 
-**Returns** `Created intent/ for <name>.`, then the label `Wrote:` and each
-path written: each of the list above that it created or appended to, then
-`intent/.index/` when that folder was not there before Start and is there
-after its reading; then the first work, the label `Code nobody explains:` with
-its items as Gaps gives them; then `Next: write a Description for each,
-starting where the code matters most (intent guide description), and narrow
-"code" in intent/intent.json if it holds what is not code.`
-
-**On broken intent** it reads no record: files already in `intent/` stay as
-they are, and Validate reports what is wrong with them. It reads no change,
-and refuses with `ARGS` besides the codes above.
+```text
+Next: write a Description for each, starting where the code matters most (intent guide description), and narrow "code" in intent/intent.json if it holds what is not code.
+```
 
 <a id="validate"></a>
 
 ## Validate
 
-From the model: M126–127, M184.
+From the model: M174–175, M250.
 
-**Takes** nothing.
+Validate requires a project (`NO_PROJECT`) and takes no arguments
+(`ARGS`). Check the project file, every record, each Pack copy against
+its adoption and every code file for `CODE_NAMES_ID`. Collect all
+diagnostics even when another file has errors. Validate reads no change
+and writes only the index.
 
-**Checks** every rule of these contracts over the project file, every record file,
-every Pack copy against its adoption, and every code file for `CODE_NAMES_ID`.
-
-**Returns** `<r> records, <c> Checks; <e> errors, <w> warnings.`, then each
-diagnostic, in the order of [§diagnostics](#diagnostics), then `Fix every error, then run intent
-validate again.` or, with none, `Nothing to fix.`, then the label `Not
-checked:` with `what records mean`, `whether a Check is strong` and `whether a
-reread recorded by a stamp happened`.
-
-**The outcome** is findings when there is an error, and an answer otherwise.
-**Writes** nothing but the index. **Refuses** with `NO_PROJECT`, and `ARGS`
-for any argument. **On broken intent** it is the operation that names every
-fault, and it runs whatever their number. It reads no change.
+Print `<r> records, <c> Checks; <e> errors, <w> warnings.` followed by
+each [diagnostic](#diagnostics) in order. Give the outcome **findings**
+for any error and print `Fix every error, then run intent validate again.`
+Otherwise give an **answer** and print `Nothing to fix.` End with
+`Not checked:` followed by `what records mean`, `whether a Check is
+strong` and `whether a reread recorded by a stamp happened`.
 
 <a id="diagnostics"></a>
 
 ## Diagnostics
 
-From the model: M184.
+From the model: M250.
 
-A diagnostic has a code, a severity, a file, a line and a message. The code
-and severity are given below. The file is a project path, or, in a Pack
-release, a path relative to the release folder; a diagnostic about a folder
-names the folder followed by `/`. The line is a line number of the file, or
-none for a diagnostic about a folder or about a file as a whole. The message is
-prose for the reader and may differ between implementations; readers agree on
-code, severity, file and line.
+Implementations must agree on code, severity, file and line. The
+message can vary. An error breaks a format rule and fails validation.
+A warning identifies a permitted choice that may be unintentional.
 
-In the project file, the line of a member is the line on which its name
-begins, and the line of an array element, an adoption included, is the line
-on which the element begins.
+- Use a project path or, for a Pack release, a path relative to the
+  release folder. End a folder path with `/`. Omit the line for folders
+  and whole-file diagnostics.
+- In the project file, use the line where a member's name starts or an
+  array element begins, including an adoption.
+- Print `<file>:<line>: <severity> <code> <message>` on one line. Omit
+  `<line>:` when there is no line. Sort by file in path order, then line
+  (missing first), then code.
 
-A diagnostic is printed as one line: `<file>:<line>: <severity> <code>
-<message>`, or `<file>: <severity> <code> <message>` when it has no line.
-Diagnostics are listed in path order of their files, then by line, a
-diagnostic with no line first, then by code.
-
-An error breaks a rule of this format. A warning names something that is
-allowed but probably not meant. Validation fails when there is an error.
-
-One fault gives one diagnostic. The rules say so where one mistake could
-break several rules: a header that cannot be read ends a file's reading, a
-Check that is not read is not checked further, a relation line has only its
-first broken rule, an unknown field stands for the field it most likely is, a
-wrapped field is reported once, `RECORD_SUMMARY` is not reported after
-`RECORD_TITLE`, a record of another layer in a Pack copy is `RECORD_FOLDER`
-only, and an adoption that is left out still names its copy folder.
+Report one diagnostic per fault. Stop at an unreadable header and skip
+further checks on an unread Check. Report only the first broken rule
+on a relation line. Count a wrapped field once and treat an unknown
+field as the one it most likely represents. Suppress `RECORD_SUMMARY`
+after `RECORD_TITLE`. For a different layer in a Pack copy, report only
+`RECORD_FOLDER` for the placement. An omitted adoption still names its
+copy folder.
 
 | Code | Severity | Points at | Rule |
 | --- | --- | --- | --- |
@@ -515,13 +488,15 @@ only, and an adoption that is left out still names its copy folder.
 | `PATH_INVALID` | error | the line | a `covers` target that is not a project path outside `intent/` |
 | `RELATION_LAYER` | error | the line | a verb this record's layer does not write |
 | `APPLIES_FOLDER` | error | the line | `applies` in a folder Description |
+| `SELECTS_FOLDER` | error | the line | `selects` in a Description without a folder placement |
 | `RELATION_TARGET_MISSING` | error | the line | a relation to no known record |
 | `APPLIES_CHECK_MISSING` | error | the line | `applies` names no Check that is read |
+| `SELECTS_CHECK_MISSING` | error | the line | `selects` names no Check that is read |
 | `COVERS_MISSING` | error | the line | `covers` names no regular file |
 | `RELATION_TARGET_LAYER` | error | the line | a relation to a record of the wrong layer |
 | `APPLIES_TEST_MISSING` | error | the line | the test name does not occur in the described file |
 | `RELATION_REPEATED` | warning | the later line | the same linked relation written twice in a record |
-| `APPLIES_KIND` | warning | the line | `applies` to a Check whose Applied by is not `test` |
+| `APPLIES_KIND` | warning | the line | `applies` names a Check that does not declare `test`. The tie is inactive |
 | `RELATION_BOTH_SIDES` | warning | the `bounds` line | both sides of one Behavior and Assurance relation written |
 | `READ_AGAINST_LINE` | error | the line | a Read against line not in the stamp's form, or a repeated source |
 | `DISCIPLINE_READ_AGAINST` | error | the heading | a Read against section in a Discipline |
@@ -532,7 +507,7 @@ only, and an adoption that is left out still names its copy folder.
 | `FORM_BLOCK_REPEATED` | error | the heading | a Check's block appears twice |
 | `FORM_BLOCK_UNLISTED` | error | the heading | a block for a Check the form does not list |
 | `FORM_FIELD_REPEATED` | error | the later field line | a field written twice in one block |
-| `FORM_RESULT` | error | the Result line, or the block heading | a Result other than held, failed or not applied |
+| `FORM_RESULT` | error | the Result line, or the block heading | a missing Result or one outside [the four choices](reports.md#filled-form) of `held`, `failed`, `did not decide` and `not applied` |
 | `FORM_APPLIED_BY` | error | the Applied by line, or the block heading | an Applied by that does not fit the Result |
 | `FORM_JUDGED_BY` | error | the Judged by line, or the block heading | a judgment Check with no one named as judge |
 | `FORM_EVIDENCE` | error | the Evidence line, or the block heading | no evidence |
@@ -547,6 +522,7 @@ a Check that is read is `CODE_NAMES_ID`, at that file and line, once for each
 distinct ID on the line. Only existing IDs count, so a word such as
 `description:hover` is a finding only when a record has that ID.
 
-`FORM_CHECKS_CHANGED` is reported by Report, which compares the form with the
-change as it is now (see [reports.md §report](reports.md#report)); every other `FORM_`
-code describes the form's text alone.
+Two form checks depend on the current project. [Report](reports.md#report)
+compares the listed Check IDs with those the change brings now
+(`FORM_CHECKS_CHANGED`). A test handed on must name a Check the project
+still reads (`FORM_HANDING_ON`), even if the change does not bring it.

@@ -36,8 +36,9 @@ export function listEntry(M, item) {
     const ex = explains(rec);
     lines.push(`      explains: ${ex.length ? ex.join(', ') : `nothing yet (placed at ${rec.place}/)`}`);
   }
-  const width = Math.max(0, ...rec.checks.map((c) => c.slug.length));
-  for (const c of rec.checks) lines.push(`      Check ${c.slug.padEnd(width)}  ${howApplied(M, c)}${item.marked.includes(c.id) ? '  (named or matched)' : ''}`);
+  const selected = item.selected.map((id) => M.checks.get(id));
+  const width = Math.max(0, ...selected.map((c) => c.slug.length));
+  for (const c of selected) lines.push(`      Check ${c.slug.padEnd(width)}  ${howApplied(M, c)}${item.marked.includes(c.id) ? '  (named or matched)' : ''}`);
   return lines;
 }
 
@@ -74,7 +75,7 @@ export function pathLimits(M, paths, { change = false } = {}) {
     const outside = !M.project.code.some((r) => atOrUnder(p, r) || atOrUnder(r, p));
     if (outside) outsideRoots.push(p);
     const s = lstat(path.join(M.root, p));
-    if (!s) { if (!change && !outside) notCovered.push(`nothing explains ${p}, which does not exist yet`); }
+    if (!s) { if (!outside) notCovered.push(change ? `${p} is missing from the working tree` : `nothing explains ${p}, which does not exist yet`); }
     else if (s.isDirectory()) {
       if (!outside && !descriptions.some((r) => r.folder && r.place === p)) notCovered.push(`nothing explains ${p}`);
       for (const r of descriptions) if (r.place !== p && atOrUnder(r.place, p) && r.place !== '.') below.push(`${r.id}, placed at ${r.place}`);

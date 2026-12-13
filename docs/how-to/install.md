@@ -1,34 +1,32 @@
 # Install Intent
 
-Intent is the npm package `@methodologies/intent`. It gives you one command,
-`intent`, which also runs Intent's MCP server.
+The package `@methodologies/intent` provides the `intent` command
+and its MCP server.
 
 ## What you need
 
-- **Node.js 22.23.2 or later.** The `engines` field of the root
-  [`package.json`](../../package.json) states it: `"node": ">=22.23.2"`.
-  Check yours with `node --version`.
-- **git**, for the commands that read what changed from git: `fetch` with no
-  argument, `checks` with no path, `report` for a form made that way,
-  `review` and `follow`. Every other command works without git, and `fetch`
-  and `checks` work without it when you give them paths.
+- [Node.js 22.23.2 or later](../../package.json). Check your installation
+  with `node --version`.
+- Git for automatic change discovery, `review` and `follow`. Outside
+  a repository, give `fetch` and `checks` explicit paths. A report made
+  with explicit paths can also be submitted without Git.
 
-Intent fetches nothing from the network and runs nothing of your project's.
-Only npm goes to the network, to download the package.
+npm downloads the package. Intent reads local files, runs no project
+code and fetches nothing from the network.
 
 ## Install the command
 
-Install it once for your user:
+Install the command once for your user.
 
 ```sh
 npm install --global @methodologies/intent
 ```
 
-Or run it without installing, through `npx`. Always give the package's full
-name; `npx intent` would look for a different package.
+For a single command, use `npx` with the full package name.
+`npx intent` looks for a different package.
 
 ```sh
-npx @methodologies/intent fetch snooze
+npx @methodologies/intent --help
 ```
 
 Every example in these pages writes `intent ...`. With `npx`, write
@@ -36,52 +34,63 @@ Every example in these pages writes `intent ...`. With `npx`, write
 
 ## Check that it works
 
-Run `intent` alone, anywhere. It prints exactly this and exits 0:
+Run `intent` alone. In an Intent project it exits 0 and prints the
+following lines.
 
 ```text
-Intent holds this project's intent and the Checks derived from it.
+Intent helps you understand and shape the software you build with coding agents.
 While writing code:
-  before   intent fetch <words from your task> <paths you expect to touch>
-  after    intent checks          apply each Check, then fill the form it names
+  before   intent fetch <task words> <paths you expect to change>
+  inspect  intent checks --list    see which Checks apply without writing a form
+  after    intent checks           apply each Check and fill in the new form
            intent report <form>
   how      intent guide using
-Everything else: intent --help
+All commands: intent --help
 ```
 
-Outside a project it adds one line:
-`No intent/ here or above: intent start creates it.`
+Outside a project it adds `No intent/ here or above: intent start creates it.`
 
 `intent --help` shows the same lines on writing code and lists every command.
 `intent <command> --help` explains one. Neither needs a project. See
 [Commands](../reference/commands.md).
 
+To try Intent on an existing project, run this from the
+[Reminders example](../../examples/reminders/README.md) directory.
+
+```sh
+intent checks --list src/reminders/sync.js
+```
+
+The proposed file can introduce a second sender. The listing gives
+the scheduler Check and the practice for handling store errors, with
+the reason for each. It creates no report form.
+
 ## Add Intent to a project
 
-In the project's root folder, run `intent start`. It creates `intent/`, with
-the project file `intent/intent.json`, the five layer folders and
-`intent/.gitignore`, and lists the code nobody explains yet. Give the folders
-that hold code, so the rest of the repository is not taken for code:
+Run `intent start` once at the project root. It creates
+`intent/intent.json`, the five layer folders and `intent/.gitignore`.
+It also lists existing files that need Descriptions. If the repository
+contains more than code, name the files or folders to include.
 
 ```sh
 cd todo
 intent start --code-root src --code-root tests
 ```
 
-Commit `intent/`. Its `.gitignore` keeps `intent/.index/` and
-`intent/.reports/` out of git: the index is derived, and reports are kept
-apart from the intent. What to write next is in
-[Work on intent](work-on-intent.md).
+Commit `intent/`. Its `.gitignore` keeps the index and reports local.
+[Work on intent](work-on-intent.md) shows how to start from a feature
+or from existing code.
 
 ## Connect an MCP host
 
-`intent mcp DIR` runs Intent's MCP server over standard input and output, for
-the project found by walking up from the folder `DIR`. With no `DIR`, it starts
-in the working directory. Give `DIR` when your host starts servers in some
-other folder, which most hosts do.
+`intent mcp DIR` runs the server over standard input and output.
+Intent searches for the project from `DIR` upward. Without a path,
+it starts in the working directory. Use the absolute project path
+when the host can start in a different folder.
 
-Add the server to your host's configuration. Intent's part is the `command`
-and its `args`; the key that holds them (here `mcpServers`) and the file they
-go in are your host's own, so check its documentation.
+For a host that uses `mcpServers`, replace `/home/dev/todo` below with
+your path. Other hosts may use a different key for the same `command`
+and `args`.
 
 ```json
 {
@@ -94,7 +103,7 @@ go in are your host's own, so check its documentation.
 }
 ```
 
-Without a global install, let `npx` start it:
+With `npx`, use this configuration.
 
 ```json
 {
@@ -110,7 +119,7 @@ Without a global install, let `npx` start it:
 Use an absolute path for `DIR`. The server exits 2 at once, printing an
 `ARGS` refusal, when `DIR` is not a folder.
 
-The host then lists sixteen tools, one per command but `mcp` and `portal`: `fetch`,
+The host lists sixteen tools. They are `fetch`,
 `search`, `read`, `checks`, `report`, `start`, `create`, `validate`, `review`,
 `gaps`, `drift`, `stamp`, `follow`, `reports`, `adopt` and `guide`. Each call
 runs the command of the same name once and returns exactly what the command
@@ -133,7 +142,7 @@ tools. The server stops when its input ends.
 
 ## Update
 
-Install the package again (`npm install --global @methodologies/intent`), or let
-`npx` fetch the new version. A Pack is not part of the package: Packs are
-adopted into each project with `intent adopt`
-([Work on intent](work-on-intent.md#adopt-or-update-a-pack)).
+To update a global install, repeat `npm install --global @methodologies/intent`.
+For a single invocation use `npx @methodologies/intent@latest --help`.
+The project's adopted Packs have their own releases.
+[Update them separately](work-on-intent.md#adopt-or-update-a-pack).

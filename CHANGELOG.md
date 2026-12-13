@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Agents can preview which Checks apply to a change and trace each one
+  back to the intent it protects.
+- Folder rules select individual Checks for new, edited and deleted files.
+- The Portal links Checks to changed files and past reports. Reports
+  preserve each Check’s original claim.
+
 ## 0.2.0
 
 - Checks are now written inside the records they protect, in five layers of

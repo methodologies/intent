@@ -1,191 +1,190 @@
-# Checks, and records that can be broken
+# Checks that expose a mistake
 
-What makes a record worth keeping, and what a Check is: its six parts, where
-Checks come from, and how one is decided. The examples come from one small
-product: a todo app in which a person sets reminders on their todos, and a
-scheduler fires each reminder as a notification on their phone. The exact form
-of a Check is in [checks.md](../../spec/checks.md); where this page and a
-contract differ, the contract holds.
+Two reminders fall due while the app is closed. On restart the app
+sends two notifications. It might have sent the same reminder twice.
+Even if each arrived once, another start could repeat both.
+
+A **Check** states a claim about the software that evidence could
+refute. The [Reminders app](../../examples/reminders/README.md) needs
+an observation that distinguishes those failures from correct delivery.
+Count sends **for each reminder, across starts**.
 
 ## Records that can be broken
 
-A record is worth what it rules out. Given the task "let users snooze a
-reminder", an agent can write many programs that fit the words. One brings the
-reminder back after ten minutes. One brings it back twice. One never brings it
-back. One snoozes every reminder the person has. A record that all of them
-satisfy tells the agent nothing.
+A record is worth what it rules out. Try reading it as someone who has
+only the words in front of them.
 
-| The sentence | What satisfies it |
+| The sentence | What it leaves open |
 | --- | --- |
-| "Users can set a reminder." | A button that shows "Reminder set" and stores nothing. |
-| "The user is notified of a reminder." | A notification at any time, on any device, any number of times. |
-| "Reminders are reliable." | Anything: the sentence names no failure. |
-| "Snoozing delays a reminder." | A delay of one second, or for ever. |
-| "Reminders survive a restart." | Keeping them in the list and never firing the ones that fell due meanwhile. |
+| "Users can set a reminder." | A button shows "Reminder set" and saves nothing. |
+| "Reminders survive a restart." | They stay in the list. The app skips every one that fell due while it was closed. |
+| "Snoozing delays a reminder." | The delay lasts a second. Snoozing one reminder delays the others too. |
 
-Intent's records are written so that what satisfies the words and what
-satisfies the person are the same programs. A Behavior or an Assurance names
-what would contradict it: "the reminder comes back twice", "it comes back on every
-phone". Those contradictions are specific and plausible, the mistakes a
-competent agent makes, and each one becomes something a Check can catch.
+The [delivery Behavior](../../examples/reminders/intent/behavior/reminder-fires-time-once-even.md)
+says that a missed reminder arrives once, on the next start, marked
+late. The person has yet to settle what should happen if the app stops
+between sending the notification and recording the send.
 
-A record also says what it does not know. Four things stay distinguishable in
-it: what a person decided, what was observed in the code, what is proposed,
-and what nobody has settled. An example is not a decision. A number nobody
-chose is not a threshold. An open question in a record costs one decision from
-a person. A guess written as fact is defended by every agent that later reads
-it.
+Keep a decision, an observation about today's code, a proposal and an
+open question distinct. If the code sends twice on an ordinary restart,
+fix the code. If the person wants a different outcome, change the record
+and reconsider its Checks. If the case is open, give the person the two
+outcomes they would see and ask them to choose. An agent that guesses
+has made a decision every later agent will treat as settled.
 
-And a record holds when the code falls short of it. A disagreement between a
-Behavior or an Assurance and the code means one of three things, and each has
-an owner.
+## One case across five layers
 
-| What it means | Whose it is | What happens |
+The app confirms reminder A. It can stop immediately or stay open
+long enough to try saving B when the disk is full. A change to the
+queue could lose a write, forget a delivery or hide a failure from
+the caller. Follow the [written connections](what-a-project-keeps.md#how-the-records-connect)
+as each question arises.
+
+| Question | Where the answer comes from | What would expose a mistake |
 | --- | --- | --- |
-| The record is right and the code is wrong. | Whoever changes the code. | The code is fixed. The record stands. |
-| The record is not what the person wants, or they changed their mind. | The person. | They change the record, and its Checks change with it. |
-| The record is silent or unclear on this case. | The person. | They settle it. Until then the record says it is open. |
+| What should arrive on restart? | The Behavior requires one late notification per missed reminder. | Keep each reminder's ID and late mark and watch subsequent starts for repeats. |
+| When is the app committed to delivery? | The Assurance starts when the app shows the reminder as set. | Stop the process immediately after confirmation. Reopen the same store after the due time and look for a send for that ID. |
+| Who may send it? | The Blueprint gives the scheduler sole responsibility for sending from its queue. | Trace each send to the caller that decided to send and the due entry it took. A sync job could send the right reminder by a forbidden route. |
+| What if the next write fails? | The [Description of `setReminder`](../../examples/reminders/intent/description/src/reminders/reminders.js.md) says the error reaches the caller and the earlier entries survive. | Refuse the write of B. Observe the error at the caller and reopen the store to find A unchanged and B absent. |
+| Could a helper hide the failure? | The Discipline on store errors says when a failure must reach code that can tell the person. | Read the changed store calls, including helpers. A write that sets a reminder cannot use the exception for refreshing an already valid cache. |
 
-A Behavior or an Assurance is never edited to match the code. From then on it would say only
-what the code already says.
+Each answer belongs to the record that supplies it. The Assurance's
+[crash Check](../../examples/reminders/intent/assurance/no-reminder-shown-set-ever-lost.md)
+looks for **at least one** send. Two sends would show that the reminder
+survived and that the Behavior was broken. Even a perfect count leaves
+open who decided to send it. The Blueprint has its own Check for that.
 
-## Checks
+Separate claims that can get different answers. Keep failures like a
+missed reminder and a duplicate together when the same observation
+can expose either. Add a Check where a plausible mistake would
+otherwise escape.
 
-A Check is a claim about the software that can be shown false. It is written
-inside the record whose meaning it protects, and it carries what decides it.
-The record says what must be true. The Check says how anyone would find out
-that it is not.
+## What a Check says
 
-A Check states six things.
-
-- **Claim.** One statement that is true or false of the software.
-- **Holds when.** What establishes it, and where the expected result comes
-  from: the record, a hand calculation, a trusted reference. Never the code
-  under review, which would be checked only against itself.
-- **Fails when.** The wrong programs it exists to catch, by name.
-- **Evidence.** What must be done and observed to decide it, and where.
-- **Limits.** What holding does not establish.
-- **Applied by.** A test, a judgment, or nothing yet.
-
-The measure of a Check is the wrong program it fails.
-
-```markdown
-### Check reminder-after-restart
-
-**Claim.** Reminders still work after the app restarts.
-
-**Fails when.** A reminder does not fire after a restart.
-
-**Applied by.** test
-```
-
-This Check is well formed and protects almost nothing. A program that fires
-every missed reminder twice passes it. So does one that fires them again on
-every later start, and one that fires every saved reminder at start, due or
-not. A program that drops whatever fell due while the app was closed passes
-any test that sets its reminder after the restart.
+Each Check sits in the section that supplies its meaning. The delivery
+Behavior puts this one under **Outcome**.
 
 ```markdown
 ### Check fires-once-after-restart
 
-**Claim.** A reminder that fell due while the app was closed notifies exactly
-once when the app next starts.
+**Claim.** Each reminder missed while the app was closed sends one
+notification marked late on the next start. Later starts do not repeat it.
 
-**Holds when.** A reminder's time passes with the app closed; the app starts;
-one notification for it arrives within a few seconds, marked late; none
-arrives on the next two starts. The count, one, comes from the Behavior.
+**Holds when.** A and B, due at 09:00 and 09:10, each send one late
+notification on starting at 09:20 and none on two more starts. C, due
+at 10:00, remains silent. Outcome supplies the timing, count and mark.
 
-**Fails when.** None arrives after the start. Two arrive, one from the scan
-for missed reminders and one from the restored timer. One arrives on every
-later start, because nothing records the delivery. Or a reminder not yet due
-fires, because the scan treats every saved reminder as missed.
+**Fails when.** Startup handles only the first missed reminder, sends
+one twice, omits the late mark or sends a reminder that is still early.
 
-**Evidence.** A test that sets a reminder, stops the process, moves the clock
-past its time, starts a fresh process, and counts that reminder's
-notifications across three starts.
+**Evidence.** Record each ID as the app notifies. Start before any is
+due. Close the app and advance the clock past A and B. Start three new
+processes in turn on the same store, keeping each start's writes. Compare
+the sends by ID before closing and on each start, including C.
 
-**Limits.** Says nothing about a phone that stops background work while the
-app counts as running.
+**Limits.** The example has no background sender. This leaves a crash
+between sending and recording delivery open.
 
 **Applied by.** test
 ```
 
-This one fails all four programs, and names each of them. The same wrong
-programs turn up against Checks of every kind, and a Check is read against
-them before it is relied on.
+The [form](../../spec/checks.md#check-block) requires three fields.
+**Claim** states what must be true, **Fails when** names the mistakes
+and **Applied by** says how to decide. The other three fields are
+optional. Here each changes how a reader would interpret the result.
 
-| The wrong program | The Checks it gets past |
+- **Holds when** gives the expected result and its source. The Behavior
+  supplies the count, timing and late mark. Its edge cases say why C
+  must stay silent. Three starts give the test a chance to catch a
+  repeat. A repeat on the fourth start would still break the promise.
+- **Evidence** says how to reach the case and what to observe. The
+  [test](../../examples/reminders/tests/scheduler/restart.test.js)
+  opens the same store in fresh processes at 09:20, 09:25 and 09:30.
+  A list of sent IDs held only in memory disappears between starts.
+  Reusing one process could hide that mistake.
+- **Limits** says how far the observation reaches. The example records
+  calls to a notifier. It has no phone. A send on the first start gives
+  no measurement of when a device displays anything.
+
+The Check's ID combines its record's ID and the slug
+`fires-once-after-restart`. Changing the slug makes another Check.
+Moving it between sections keeps the ID and can change what the words
+mean. `intent review` calls for another look when the Check moves or
+the promise around it changes.
+
+## Challenge the proposed Check
+
+Give the answer from `intent read CHECK-ID` to a reader other than the
+Check's writer. It puts the Check beside its record and identifies the
+section it protects. Ask which words justify each demand and try an
+allowed case too. A test that insists on A before B could reject a
+scheduler that sends both on startup in the opposite order. The
+Behavior requires one of each and leaves their order open.
+
+Then try to fool the proposed evidence.
+
+| A plausible mistake | What makes it visible |
 | --- | --- |
-| It refuses everything. | Checks that only show bad input rejected. |
-| It returns a constant, or special-cases the Check's own examples. | Checks with few examples and guessable results. |
-| It reports success and does not do the work. | Checks that look at the response and not at the effect. |
-| It keeps everything in memory. | Checks that read back through the process that wrote. |
-| It meets a number by doing less. | Checks with a threshold and no stated load or point of measurement. |
-| It gets the right result by going round the agreed structure. | Checks of results, where a Blueprint was the thing to protect. |
+| The app refuses every date. | Pair the rejected date with a valid one and observe what gets scheduled. |
+| It always returns the expected example value. | Vary the inputs and calculate each answer independently. |
+| It confirms a write that never lands. | Look for the effect after the writing process is gone. |
+| It meets a time target by dropping work. | Count the entire load at the point where the outcome is promised. |
+| It gets the right result by bypassing an agreed structure. | Trace the decision through wrappers, callbacks and recovery paths. |
 
-A Check that matters is seen to fail before it is trusted. The code is broken
-once, on purpose, in the way the Check names, and the test is watched failing.
+For example, a reminder rings at 09:00 and the person taps Snooze at
+09:02. The [snooze Behavior](../../examples/reminders/intent/behavior/snoozed-reminder-comes-back-once.md)
+gives 09:12 by simple addition. Importing the app's own delay into the
+test would make a nine-minute mistake on both sides of the comparison.
+Jumping the clock straight to 09:12 could hide the same mistake because
+the scheduler records the time of the tick that sends the alert. The
+[test](../../examples/reminders/tests/reminders/snooze.test.js) ticks
+one millisecond before 09:12 and again at 09:12. It keeps looking for
+a repeat for another hour.
 
-### Where Checks come from
+For a test that matters, try the named mistake in a disposable copy.
+Watch the assertion fail for that reason and check that the permitted
+implementation succeeds. In the example, the test caught a return
+[one millisecond late](../../examples/reminders/README.md#what-the-example-covers).
+An hour of observation leaves a later repeat unexamined. It grants no
+extra time for the first return.
 
-Checks are derived from all five layers, and each layer yields its own kind.
+## How a Check is decided
 
-| From | The Check asks | Usually decided by |
-| --- | --- | --- |
-| a Behavior | whether the outcome is obtained and its contradictions never seen | a test acting as a user or caller would |
-| an Assurance | whether the quality is met under the conditions it names: the load, the crash halfway, the second device, the outsider | a measurement, or a test that goes where it could break |
-| a Blueprint | whether the code still has the agreed structure | reading the code's shape, since right results do not show it |
-| a Description | whether the unit still does what the code around it relies on | a unit test |
-| a Discipline | whether the change was made the way the project builds | judgment, since it concerns how the work was done |
+A strong Check can still miss a change. Try `intent checks --list` on
+the paths where the mistake could occur, including a possible new
+caller. The read-only list gives the reasons for selection and shows
+how each Check can be applied. A [folder rule](what-a-project-keeps.md#selecting-a-check-for-a-new-file)
+can bring the sender Check to a file nobody has described yet.
+Deciding it still takes a reader.
 
-A Check adds no meaning of its own. One that demands something its record
-never says enforces, on every later change, what nobody decided. The demand
-goes into the record first, as a decision or an open question, and the Check
-follows from it.
+- **Test.** Declare `test` whenever a test could decide the claim, even
+  before one exists. The coding agent runs the project's own test.
+  A test file's Description can tie a named test to a Check when that
+  test alone decides the whole claim. Read the assertions, especially
+  when the listing warns that the Description may be out of date.
+  If no test is named, look for one that decides the claim or write it.
+- **Judgment.** Give the answer from `intent checks --judge CHECK-ID`
+  and the change itself to someone other than its author. Look beyond
+  the paths that brought the Check to the whole change, including
+  untracked files. A test can help a judge trace a send. A conflicting
+  test tie leaves the judgment to the reader. Record who judged,
+  including when the author had to judge alone.
+- **None yet.** The observation might require a device the project
+  lacks. The Check still reaches the agent, who reports `not applied`
+  with the reason. A conflicting test tie leaves this method in force.
 
-A Check reaches every agent whose change it bears on, for as long as it
-stands. So a project derives one where a plausible mistake would break what a
-record says and nothing else would catch it, and adds another when an error
-gets through.
+The Check describes evidence to seek. The [report](../../spec/reports.md#results)
+records what someone saw on this change. Consider four possible accounts
+of the restart test.
 
-### How a Check is decided
+| Result | What happened |
+| --- | --- |
+| `held` | The notifier was silent before closing. At 09:20 it recorded one late send each for A and B. The next two starts were silent. C never appeared. |
+| `failed` | The notifier recorded A on the first and second starts. Even a missing observation for B leaves that duplicate conclusive. |
+| `did not decide` | The test ran and the counts were right, but the recorder lost the late marks. |
+| `not applied` | The test runner could not start. |
 
-How a claim is decided depends on the kind of claim.
-
-| Way | Fits when | It must state |
-| --- | --- | --- |
-| Examples | a few chosen cases tell right from wrong | cases on both sides of the line, and where each expected result comes from |
-| A property | the record says "always" or "never" | over what: which actions, in what order, across what |
-| A measurement | the claim is a quantity and a bound | where it is measured, over which cases, under what load, summarised how |
-| Inspecting structure | the claim is a design agreement | which callers and paths were examined |
-| Judgment | a reader has to decide | grounds two judges could argue over, and what the judge is shown |
-
-"Past dates are refused" needs a date that is accepted beside it, or the
-program that refuses every date passes. "Reminders fire within five seconds"
-means nothing until it says whether the five seconds end when the scheduler
-hands off or when the phone shows the notification. "The message is clear"
-cannot be judged. "A person who sees this message can tell whether their
-reminder was saved, and what to do if it was not" can.
-
-Each Check says who decides it.
-
-- **A test.** The implementation's own test run decides, and the agent that
-  changed the code runs it. A Check is marked `test` whenever a test could
-  decide it, written or not: a Check still waiting for its test shows up as
-  work. A test is tied to a Check only when that one test decides the whole
-  claim.
-- **Judgment.** A reader decides, and never the author of the change. Intent
-  prepares what the judge needs: the Check, its record and the change. When no
-  other judge was to be had, the report says the author judged alone.
-- **None yet.** Nothing can decide it today: it needs a real device, a third
-  party, a month of production. It still tells every agent what to keep, and
-  each report lists it as not applied.
-
-An applied Check ends in one of four results. It held. It failed. It was
-applied and the evidence did not decide. It was not applied, with the reason.
-Missing evidence is never a pass, and a test that could not run did not pass.
-
-A Check that fails is answered in the code, or reported. The agent that
-changed the code does not edit a Check to make its change pass, and a Check
-that can examine only part of what its record says does not shrink the record:
-its limits say what is left unexamined.
+A failure calls for a fix or a report. If the claim itself looks wrong,
+hand that on separately. The [account of this attempt](how-intent-works.md#why-the-dates-matter)
+keeps the original claim with its result. The next change needs evidence
+of its own.

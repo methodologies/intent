@@ -39,6 +39,7 @@ export interface Relation {
   verb: string;
   target: string | null;
   test?: string;
+  glob?: string;
   line: number;
   text: string;
   inForce?: boolean;
@@ -113,6 +114,7 @@ export interface Edge {
   to: string;
   verb: string;
   check?: string;
+  glob?: string;
   line: number;
   writer: string;
 }
@@ -152,6 +154,8 @@ export interface WalkRecord {
   late: boolean;
   reasons: string[];
   marked: string[];
+  selected: string[];
+  scoped?: { check: string; reason: string }[];
 }
 
 /** A Pack release read on its own. */
@@ -165,6 +169,12 @@ export interface PackRelease {
   diagnostics: Diagnostic[];
 }
 
+export interface CheckBasis {
+  id: string;
+  claim: string;
+  hash: string;
+}
+
 export interface FormHeader {
   form: string;
   made: string;
@@ -175,7 +185,20 @@ export interface FormHeader {
   paths: string[];
   change: string;
   checks: string[];
+  version: 2;
+  basis: CheckBasis[];
 }
+
+export type FormChange = Pick<FormHeader, 'revision' | 'paths' | 'change' | 'basis'> & (
+  | { given: true; base: null; uncommitted: null; how?: string; root?: string }
+  | { given: false; base: string; uncommitted: boolean; how: string; root: string; untracked?: string[] }
+);
+
+export type FormCheck = Pick<Check, 'id' | 'claim' | 'failsWhen'> & Partial<Pick<Check, 'holdsWhen' | 'evidence' | 'limits'>> & {
+  record: string;
+  title: string;
+  how: string[];
+};
 
 export interface FormBlock {
   check: string;
@@ -209,7 +232,12 @@ export interface At {
 export declare function fetch(o: At & { args?: string[]; base?: string; more?: string }): Outcome;
 export declare function search(o: At & { words?: string[]; more?: string }): Outcome;
 export declare function read(o: At & { ids?: string[] }): Outcome;
-export declare function checks(o: At & { paths?: string[]; base?: string; judge?: string; now?: () => Date; random?: () => string }): Outcome;
+/** The paths bringing one Check and the whole change at this base. No form is created. */
+export declare function changeForCheck(project: Project, id: string, options?: { base?: string }): {
+  base: string; paths: string[]; allPaths: string[]; untracked: string[];
+  reasons: string[]; focused: string | null; whole: string;
+} | { refusal: Outcome };
+export declare function checks(o: At & { paths?: string[]; base?: string; judge?: string; list?: boolean; now?: () => Date; random?: () => string }): Outcome;
 export declare function report(o: At & { form?: string; now?: () => Date }): Outcome;
 export declare function start(o: At & { codeRoot?: string[] }): Outcome;
 export declare function create(o: At & { layer?: string; title?: string; path?: string }): Outcome;
@@ -239,6 +267,7 @@ export interface ReviewFindings {
   added: { id: string; rec: KnownRecord }[];
   removed: { id: string; rec: KnownRecord; relatedFrom: string[] }[];
   changed: { id: string; was: KnownRecord; now: KnownRecord; items: RecordChange[]; meaningChanged: boolean; changedChecks: string[]; removedChecks: string[];
+    reconsider: { id: string; was: string; now: string }[];
     readAgainstIt: string[]; relatedFrom: string[]; appliedBy: string[] }[];
   dangling: Diagnostic[];
   judged: string[];
@@ -255,17 +284,10 @@ export declare function follow(o: At & { args?: string[] }): Outcome;
 export declare function reports(o: At & { check?: string; record?: string; path?: string; since?: string }): Outcome;
 
 /** A kept report's header as it was read. */
-export interface KeptHeader {
-  form: string;
-  kept: string;
-  revision: string | null;
-  base: string | null;
-  given: boolean;
-  paths: string[];
-  checks: string[];
-  codeMoved?: boolean;
-  [field: string]: unknown;
-}
+export type KeptHeader = FormHeader & { kept: string; changedChecks: string[] } & (
+  | { codeMoved: true; changeWhenKept: string }
+  | { codeMoved: false; changeWhenKept?: never }
+);
 /** Every kept report of the project at `root`, read, with the reports that could not be and the unkept forms counted. */
 export declare function keptReports(root: string): {
   kept: { name: string; file: string; h: KeptHeader; body: { blocks: FormBlock[]; handingOn: Record<string, string[]> } }[];
@@ -294,7 +316,7 @@ export declare function sortDiagnostics(list: Diagnostic[]): Diagnostic[];
 export declare function parseRecord(text: string, file: string): RecordFile;
 export declare function readRecordText(text: string, file: string): { record: RecordFile | null; diagnostics: Diagnostic[] };
 export declare function readRecordBytes(bytes: Uint8Array, file: string): { record: RecordFile | null; diagnostics: Diagnostic[] };
-export declare function parseRelationLine(line: string): { verb: string; target: string | null; test?: string } | { code: string };
+export declare function parseRelationLine(line: string): { verb: string; target: string | null; test?: string; glob?: string } | { code: string };
 /** A Markdown heading line: its level and text, or null. */
 export declare function heading(line: string): { level: number; text: string } | null;
 /** The fence a line opens, or null. */
@@ -361,7 +383,8 @@ export declare function sentences(paragraph: string): string[];
 /** The first sentence of a record that holds a matched stem, as Search shows it. */
 export declare function excerpt(record: { summary: string; paragraphs: string[]; checks: { slug: string; claim: string }[] }, matched: Set<string>): string;
 export declare function readForm(text: string, name: string, checkIsRead: (id: string) => boolean): FormReading;
-export declare function assessForm(project: Project, text: string, name: string): FormReading & { checksNow?: string[]; added?: string[]; dropped?: string[]; changeNow?: string; codeMoved?: boolean; refusal?: { code: string; message: string } };
-export declare function changeFingerprint(root: string, base: string | null, paths: string[]): string;
-export declare function formText(name: string, made: string, change: object, checks: object[]): string;
-export declare function keptText(text: string, header: FormHeader, at: { kept: string; changeNow: string }): { text: string; codeMoved: boolean };
+export declare function assessForm(project: Project, text: string, name: string): FormReading & { checksNow?: string[]; added?: string[]; dropped?: string[]; changeNow?: string; codeMoved?: boolean; changedChecks?: string[] | null; refusal?: { code: string; message: string } };
+export declare function changeFingerprint(root: string, base: string | null, paths: string[]): string | null;
+export declare function reportBasis(project: Project, checks: (Check & { record: string })[]): CheckBasis[];
+export declare function formText(name: string, made: string, change: FormChange, checks: FormCheck[]): string;
+export declare function keptText(text: string, header: FormHeader, at: { kept: string; changeNow: string; changedChecks: string[] }): { text: string; codeMoved: boolean };

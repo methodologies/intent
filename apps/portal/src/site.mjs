@@ -16,6 +16,7 @@ export const ASSETS = {
 };
 const RECORD = /^(behavior|assurance|blueprint|description|discipline)\/([a-z0-9_](?:[a-z0-9._-]*[a-z0-9_])?)\/$/;
 const REPORT = /^_\/reports\/([^/]+)\/$/;
+const CHECK_VIEW = /^_\/(review|reports)\/check\/([^/]+)\/$/;
 /** The way home from an address, as a relative prefix. */
 export const upOf = (rel) => '../'.repeat((rel.match(/\//g) || []).length);
 
@@ -34,7 +35,11 @@ export function answerAt(root, rel, { served, base, now }) {
   if (rel === '_/search.json') return { status: 200, type: 'application/json; charset=utf-8', body: JSON.stringify(m.searchIndex(ctx.M)) };
   const page = pageAt(root, rel, ctx, { served, base });
   if (page) return { status: 200, type: HTML, body: page };
-  if (!rel.endsWith('/') && pageAt(root, `${rel}/`, ctx, { served, base, probe: true })) return { status: 308, location: `${rel.slice(rel.lastIndexOf('/') + 1)}/` };
+  if (!rel.endsWith('/') && pageAt(root, `${rel}/`, ctx, { served, base, probe: true })) {
+    const last = rel.slice(rel.lastIndexOf('/') + 1);
+    // A Check ID starts with a layer and a colon. Keep the redirect relative instead of naming a URL scheme.
+    return { status: 308, location: `${last.includes(':') ? './' : ''}${last}/` };
+  }
   return { status: 404, type: HTML, body: P.notFoundPage(ctx, upOf(rel)) };
 }
 
@@ -46,6 +51,13 @@ function pageAt(root, rel, ctx, { served, base, probe = false }) {
   if (rel === '_/help/') return probe || P.helpPage(ctx);
   if (served && rel === '_/review/') return probe || P.reviewPage(ctx, m.reviewFor(root, base), { base });
   if (served && rel === '_/reports/') return probe || P.reportsPage(ctx, m.reportsOf(root));
+  const check = CHECK_VIEW.exec(rel);
+  if (served && check && m.L.isCheckId(check[2])) {
+    const [, view, id] = check;
+    // Kept reports can outlive a Check. Only a current Check can bear on today's change.
+    if (view === 'reports') return probe || P.reportsPage(ctx, m.reportsOf(root, id), id);
+    if (M.checks.has(id)) return probe || P.changedPathsPage(ctx, id, m.changeForCheck(M, id, base));
+  }
   const r = REPORT.exec(rel);
   if (served && r) {
     const k = m.reportsOf(root).kept.find((x) => x.name === r[1]);

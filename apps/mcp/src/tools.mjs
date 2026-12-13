@@ -10,34 +10,34 @@ const atLeastOne = { type: 'array', items: { type: 'string' }, minItems: 1 };
  * `arg` for a positional argument, or the name of the option.
  */
 const TABLE = [
-  ['fetch', 'The intent bearing on paths, IDs or words, or on your change: each record and Check with why it is included, and what nothing covers.',
+  ['fetch', 'Find records and Checks for paths, IDs, words or the current change. Show why each record appears and which paths lack coverage.',
     [['args', strings, 'arg'], ['base', string, 'base'], ['more', string, 'more']]],
-  ['search', 'Candidate records and Checks for words, with excerpts; lexical only.',
+  ['search', 'Search titles, summaries, Claims and prose for words. Return ranked excerpts.',
     [['words', atLeastOne, 'arg', true], ['more', string, 'more']]],
-  ['read', 'Records or Checks, complete, with their relations both ways; for a Check, the question a judge of its strength asks.',
+  ['read', 'Read complete records or Checks and their direct connections. For a Check, include instructions for reviewing its strength.',
     [['ids', atLeastOne, 'arg', true]]],
-  ['checks', 'The Checks bearing on your change, how each is applied, and a report form to fill; with `judge`, one Check\'s material for a judge other than you.',
-    [['paths', strings, 'arg'], ['base', string, 'base'], ['judge', string, 'judge']]],
-  ['report', 'Check a filled report form against its rules and the change, and keep it, or say why not.',
+  ['checks', "Select Checks for a change and explain how to apply them. Use list=true to inspect without writes, or pass a Check ID in judge for independent review. Otherwise create a fresh report form.",
+    [['paths', strings, 'arg'], ['base', string, 'base'], ['judge', string, 'judge'], ['list', { type: 'boolean' }, 'list']]],
+  ['report', 'Check a completed form against the current selection. Keep a final report or explain what prevents submission.',
     [['form', string, 'arg']]],
-  ['start', 'Create intent/ in this folder, and list the code nobody explains.',
+  ['start', 'Create intent/ in this folder and list code that needs a Description.',
     [['codeRoot', strings, 'code-root']]],
-  ['create', 'Create a record with its ID and its layer\'s skeleton: a title for a Behavior, Assurance or Blueprint, a path for a Description.',
+  ['create', 'Create a record with its ID and initial sections. Supply a title for a Behavior, Assurance or Blueprint, or a path for a Description.',
     [['layer', string, 'arg', true], ['title', string, 'arg'], ['path', string, 'arg']]],
-  ['validate', 'Everything code can check in intent, each finding with its code, file and line.', []],
-  ['review', 'What changed in intent since BASE, record by record and section by section, and what it affects.',
+  ['validate', 'Check record structure, links, placements and Pack copies. Report each finding with its code, file and line.', []],
+  ['review', 'Compare records and Checks with a Git base. Show affected records and Checks to reconsider.',
     [['base', string, 'base']]],
-  ['gaps', 'Code nobody explains, Behaviors and Assurances with no Check, Checks nothing applies, and Descriptions that relate to nothing.', []],
-  ['drift', 'What changed under each record since it was last read against its sources.',
+  ['gaps', 'Find unexplained code, Behaviors and Assurances without Checks, Checks without a method or named test, and unconnected Descriptions.', []],
+  ['drift', 'Compare the stamp on each record with its current sources.',
     [['ids', strings, 'arg']]],
-  ['stamp', 'Record that each record was reread against its sources as they are now; nothing checks the reread.',
+  ['stamp', 'After rereading records against their sources, save the source hashes. Intent cannot verify the reread.',
     [['ids', atLeastOne, 'arg', true]]],
-  ['follow', 'Move Descriptions after code moves and update covered paths, from git.', []],
-  ['reports', 'The kept reports that match, each as one agent\'s account, with no totals.',
+  ['follow', 'Use Git to move Descriptions and update covered paths after code moves.', []],
+  ['reports', 'Read kept reports by Check, record, path or date. Each report describes one change.',
     [['check', string, 'check'], ['record', string, 'record'], ['path', string, 'path'], ['since', string, 'since']]],
-  ['adopt', 'Copy a Pack release as released and record where it applies; on an update, what changed.',
+  ['adopt', 'Copy a local Pack release into the project and set its scope. On updates, show what changed.',
     [['dir', string, 'arg', true], ['applies', strings, 'applies']]],
-  ['guide', 'The page on working on intent; with a topic, the page on using it, one page of what agents lean on for a kind of work, the model page or a contract.',
+  ['guide', 'Read the guide to maintaining intent. Choose using for code changes, writing for record prose, or a topic from Base or the specification.',
     [['topic', string, 'arg']]],
 ];
 
@@ -74,6 +74,8 @@ function misfit(name, params, args) {
     const v = args[key];
     if (schema.type === 'array') {
       if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) return `${key} must be an array of strings`;
+    } else if (schema.type === 'boolean') {
+      if (typeof v !== 'boolean') return `${key} must be a boolean`;
     } else if (typeof v !== 'string') return `${key} must be a string`;
   }
   if (name === 'create' && !Object.hasOwn(args, 'layer') && (Object.hasOwn(args, 'title') || Object.hasOwn(args, 'path'))) {
@@ -100,8 +102,12 @@ export function commandLine(name, args = {}) {
   const why = misfit(name, params, args);
   if (why) return { text: refusal(name, why) };
   const options = [], positional = [];
-  for (const [key, , to] of params) {
+  for (const [key, schema, to] of params) {
     if (!Object.hasOwn(args, key)) continue;
+    if (schema.type === 'boolean') {
+      if (args[key]) options.push(`--${to}`);
+      continue;
+    }
     const values = Array.isArray(args[key]) ? args[key] : [args[key]];
     if (to === 'arg') positional.push(...values);
     else options.push(...values.map((v) => `--${to}=${v}`));

@@ -1,37 +1,31 @@
 # The portal
 
-Spells out [SPEC.md](SPEC.md) for the portal: whom it serves, its pages and
-what each holds, the margin beside a record, the words and marks it uses, its
-addresses, the script, and how it is served and exported. The command that
-starts it is `intent portal` ([presentation.md](presentation.md#commands)).
+The portal presents records, Checks and their connections as read-only
+pages. [`intent portal`](presentation.md#commands) serves them locally
+or exports static files. Local pages also show changes and reports.
 
-Each section says which lines of the model it spells out: `M<n>` is line n of
-[SPEC.md](SPEC.md). A section the model does not imply says so.
+In each citation, `M<n>` is line n of
+[SPEC.md](SPEC.md). Sections with additional rules identify them explicitly.
 
 <a id="reader"></a>
 
 ## The reader
 
-From the model: M204–209, M211–214.
+From the model: M271–276, M278–281.
 
-The portal serves a person who reads the intent of a project: most often its
-owner, who decides what the software is meant to do and has agents write the
-code and the intent, and anyone the owner hands a page to. The reader comes to
-find a record by words, by a file or by browsing; to read it as written with
-what it is tied to; to follow a tie and come back; to name a record or a Check
-exactly to an agent; to see the work nobody has done; and to judge what
-changed. Agents read through the commands, which give the same facts in
-bounded answers.
+A person reading a project can find a record by word, file or layer,
+follow a relation and return to the original passage. The page gives
+the exact record or Check ID to pass to an agent. Gaps shows missing
+work. Review shows the decisions a person needs to reconsider.
 
-Every fact on a page is one the Library reads or computes, in the words its
-answers use. The portal adds no fact, no verdict, no count of results and no
-standing, and decides nothing about what a record means.
+Use the facts and terms the Library supplies. The reader decides what
+a change means. Keep report results on the reports that record them.
 
 <a id="addresses"></a>
 
 ## Addresses
 
-From the model: M204–209.
+From the model: M219–224, M246, M256, M271–276.
 
 | Address | Page | Served | Exported |
 | --- | --- | --- | --- |
@@ -39,29 +33,30 @@ From the model: M204–209.
 | `/<layer>/<name>/` | the [page](#record) of the record whose ID is `<layer>:<name>` | yes | yes |
 | `/_/gaps/` | [Gaps](#gaps) | yes | yes |
 | `/_/review/` | [Review](#review) | yes | no |
+| `/_/review/check/<check id>/` | [Changed paths](#changed-paths) for one current Check | yes | no |
 | `/_/reports/` | [Reports](#reports) | yes | no |
+| `/_/reports/check/<check id>/` | [Reports](#reports) for one Check | yes | no |
 | `/_/reports/<name>/` | one kept report | yes | no |
 | `/_/help/` | [Help](#help) | yes | yes |
 | `/_/sheet.css`, `/_/portal.js` | the stylesheet and the script | yes | yes |
 | `/_/rank.mjs`, `/_/plain.mjs`, `/_/search.json` | the Library's ranking of words, the text rules it needs, and what [search](#search) ranks | yes | yes |
 | `/_/export.json` | the marker of an export | no | yes |
 
-- A page's address ends with `/`. Served, the same address without it is
-  redirected to it with 308; an export writes each page as `index.html` in the
-  folder its address names.
-- A record's address is made from its ID alone. An ID holds only lower-case
-  letters, digits, `.`, `_` and `-` ([records.md](records.md#ids)), so its
-  address needs no escaping, and no address names a path of the code. No
-  layer begins with `_`, so `/_/` holds every page that is not a record.
-- A Check's place is its record's page with the fragment `#check-<slug>`.
-- The Disciplines stand on Home, at `/#disciplines`. Served, `/_/disciplines/`,
-  with or without its last `/`, is redirected there with 308; an export writes
-  nothing at that address.
-- Every link from a page to another page or asset of the portal is relative
-  to that page, so an export works under any path.
-- Any other address is answered with 404 and a page that says nothing is
-  there and links home. A served page asked for while no project is found
-  says so, with the command that creates one, `intent start`.
+- End page addresses with `/`. The server adds a missing slash with a
+  308 redirect. An export writes `index.html` in each page's folder.
+- Split a [record ID](records.md#ids) at its colon. The layer and name
+  form its address, independently of the code's location. Their
+  characters need no escaping. No layer starts with `_`, so `/_/`
+  remains available for other pages and assets.
+- Link to `#check-<slug>` on a record page. On a kept report use
+  `#check-<check id>` because two records can share a slug.
+- Link to Disciplines at `/#disciplines`. Redirect `/_/disciplines/`
+  with or without the last slash to that fragment with 308. Export
+  no page at the redirect address.
+- Use relative links for all portal pages and assets so an export works
+  under any path.
+- For an unknown address return 404 with an explanation and a link home.
+  If the project disappears, tell the reader and give `intent start`.
 
 <a id="sheet"></a>
 
@@ -69,80 +64,61 @@ From the model: M204–209.
 
 Not in the model: the contract adds this.
 
-Every page is drawn on one sheet: white paper inside a single border, two
-inks, two faces and one red.
+Distinguish project text from the Library's labels and observations.
+State findings in words so the reader can understand them without color.
 
-- **Ink and the proportional face** are what a record's writer wrote: titles,
-  summaries, sections, the parts of a Check, the words of a kept report.
-- **Blue and the fixed-width face** are what Intent says: kinds, labels,
-  relation words, IDs, paths, counts, commands and marks.
-- **Red** is what the reader must attend to, and always comes with its
-  words: never a colour alone. A mark that needs no attention is the same
-  kind of words in blue.
-- **Two patterns.** An underlined name goes to the page of what it names. A
-  name after `▸` opens what it names in place: in a margin, a record, in a
-  panel over the page, with the script ([Opening](#opening)), and without it
-  it goes there too; on Home, a folder of a [folded set](#home), under its
-  name, with or without the script.
-  The only bordered controls are `Outline`, `?`, `Close` and the search field.
+Underline names that lead to a page. Use `▸` only when the name can open
+in place. A margin link starts underlined and gains the marker when
+the [panel](#opening) is available. On Home, [folded folders](#home)
+open below their names with or without the script.
 
-The page holds names, facts and short labels. What the words and marks mean,
-and how to move around, is said once, in [Help](#help).
+Use names, facts and short labels on each page. Explain the marks and
+navigation once in [Help](#help).
 
 <a id="words"></a>
 
 ## Words
 
-From the model: M44–74, M109–128, M175–192.
+From the model: M32–86, M154–176, M241–258.
 
-The portal names everything it shows in Intent's own words, and adds no name
-of its own for anything Intent names: the five layers and their records by
-their layers' names; a Check and its parts by theirs; a relation by its line as
-written, and from the other side as Read says it (`serves it`); how a Check is
-applied as Fetch and Checks print it; a folder or a file of the project by its
-path as it is on disk; and what Gaps, Drift, Validate, Review and Reports find
-in the words each of them prints. Where a page says what a
-set holds, it uses the words the README gives the five layers. A page that
-draws what an operation finds is named for it, `Gaps` and `Review`, and so is
-each part that another operation finds, `Drift` and `Validate`; the kept
-reports are `Reports`. The words of the page itself are few: `Help`,
-`Outline`, `Close`, `?`, `none` and `Before`.
+Use the model's names for the layers, records, Checks and their parts.
+Use the actual paths of files and folders. Show relations as written
+and use Read's terms for the other direction (`serves it`). Describe
+how to apply a Check in the words of Fetch and Checks.
+
+Use each operation's own terms for its findings. Name the pages `Gaps`,
+`Review` and `Reports` and the relevant sections `Drift` and `Validate`.
+Use the layer descriptions in the Home table. Keep navigation labels
+short, including `Help`, `Outline`, `Close`, `?`, `none` and `Before`.
 
 <a id="every-page"></a>
 
 ## Every page
 
-From the model: M198–200, M213.
+From the model: M265–267, M280.
 
-**The strip** across the top holds, in order: the project's name, going
-home, where the project's intent is; `Gaps`, and, when served, `Review` and
-`Reports`, each going to its page, the one being read marked; then
-`Outline`, the search field and `?`. The project's name is `name` in
-`intent/intent.json`. The Disciplines have no place in the strip: they stand
-last on [Home](#home), since a Discipline comes from a Pack and not from the
-project.
+**Top strip.** Start with the project `name` from `intent/intent.json`
+linked to Home. Add `Gaps` and, when served, `Review` and `Reports`.
+Mark the current page. Follow with `Outline`, search and `?`. Put
+Disciplines last on [Home](#home), outside the strip.
 
-**The notice.** When Validate finds any fault in the intent files, every page
-holds, under the strip, a notice in red: `Validate:` and how many errors and
-warnings it finds, in its words, going to the list on [Gaps](#gaps)
-(`Validate: 2 errors, 1 warning.`); and, when it finds an error,
-`The pages are made from what could be read.` With no fault, there is no
-notice.
+**Notice.** If Validate reports any faults, show a red link below the
+strip to [Gaps](#gaps) with the counts, for example `Validate: 2 errors,
+1 warning.` If there are errors, add `The pages are made from what
+could be read.` Omit the notice when there are no faults.
 
-**The foot** of every page but Help says when the files were read, as
-`Read from the files at <YYYY-MM-DD HH:MM> UTC.`, and then, under
-`Not checked:`, what that page did not check, in the words its section below
-gives.
+**Footer.** On every page except Help print `Read from the files at
+<YYYY-MM-DD HH:MM> UTC.` Under `Not checked:` give the limits specified
+for that page.
 
 <a id="home"></a>
 
 ## Home
 
-From the model: M44–74, M204–207.
+From the model: M32–86, M271–274.
 
-The project's name, then the four sets of the project's own intent and, last,
-the [Disciplines](#disciplines), each with how many it holds, the words the
-README gives its layer, and its list:
+Show the project name, then the five sets below, each with its count,
+description and items. The last set comes from adopted Packs.
 
 | Set | Says | Each item |
 | --- | --- | --- |
@@ -152,48 +128,43 @@ README gives its layer, and its list:
 | Descriptions | how the code actually works | each folder and file under a code root, as a tree in path order |
 | Disciplines | how to build well, adopted from Packs | each adopted Pack, where it applies, and its Disciplines, as [Disciplines](#disciplines) says |
 
-In the first three, records are in ID order. Where records sit in folders
-under their layer's folder, which may nest to any depth
-([project.md](project.md#folder)), the set holds those folders as the
-Descriptions tree holds the code's: each folder by its name as it is on disk,
-with its slash, holding its folders and then its records. At each level the
-folders are in path order and the records in ID order. The records directly
-in the layer's folder follow its folders, under no name of their own, and so
-does a record outside its layer's folder ([records.md](records.md#placement)).
-A folder's name goes nowhere; in a folded set, it opens and closes the
-folder. Under each record, in red, `no Check` for a Behavior or Assurance that
-has none, and `may be out of date` for a record with a change under it
-([currency.md](currency.md#drift)).
+**Behavior, Assurance and Blueprint.** Preserve the directory hierarchy
+at every depth. Show each folder's name with its slash. Within each
+folder show subfolders in path order, then records in ID order. Put
+records directly under the layer and [misplaced
+records](records.md#placement) after the top-level folders, without an
+extra group. Folder names toggle folded folders and never navigate.
 
-In the Descriptions tree, a file that a Description explains, by its place or by a
-`covers` line, gives the Description's title, going to its page; a file
-nothing explains says `nothing explains it`, in red, and a Description with a
-change under it says `may be out of date`, in red. A folder at which a
-Description is placed goes to that page. The project root's Description, when
-there is one, stands above the tree.
+Show `no Check` in red below a Behavior or Assurance without one. Mark
+records with [changed sources](currency.md#drift) in red as `may be out
+of date`.
 
-**Folded sets.** A set that holds more than 40 items, counting its records, or
-for the Descriptions the code files under the code roots, draws every folder
-in it closed, at every depth, and the Disciplines set every Pack. A closed
-folder gives `▸`, its name, how many it holds in Intent's words
-(`12 Behaviors`, `412 files`, `15 Disciplines`), and each red mark inside it
-with how many carry it: `no Check: 2`, `may be out of date: 1`,
-`nothing explains it: 32`, `faults: 2`. A folder of the Descriptions tree
-keeps the Description placed at it beside its name. A folder opens and closes
-in place, with or without the script; with the script, a link to a place
-inside a closed folder opens the folders around it. A set of 40 items or fewer
-draws every folder open, with no `▸`, as above.
+**Descriptions.** Place the root Description above the tree. Link
+each described folder to its Description. For a file explained by
+placement or `covers`, link the Description's title to its page.
+Otherwise show `nothing explains it` in red. Retain the red
+`may be out of date` mark for changed sources.
+
+**Folding.** Count records per set, except for Descriptions where the
+count is code files under code roots. At 40 or fewer items, show every
+folder open without `▸`. Above 40, start all folders closed at every
+depth. Fold Packs the same way.
+
+Show `▸`, the name, the count with its unit (`12 Behaviors`, `412 files`
+or `15 Disciplines`) and each applicable red mark with its count
+(`no Check: 2`, `may be out of date: 1`, `nothing explains it: 32` or
+`faults: 2`). Keep any folder Description beside the folder name.
+Support opening and closing without a script. With the script, open
+the enclosing folders when following a link to an item inside.
 
 <a id="record"></a>
 
 ## A record's page
 
-From the model: M44–105, M109–128, M204–206, M235–247.
+From the model: M32–118, M154–176, M222–224, M246, M256, M271–276, M311–325.
 
-A page for every record the project holds, of all five layers. Its main
-column holds the record; the [margin](#margin) beside it holds its relations.
-
-The main column, in order:
+Give each known record a page. Put relations in the [margin](#margin)
+and the record in the main column in this order.
 
 1. **The kind**: `Behavior`, `Assurance` or `Blueprint`, with the folder it
    sits in under its layer's folder when it sits in one
@@ -215,36 +186,38 @@ The main column, in order:
    [Markdown](#markdown), without the Relations and Read against sections,
    which the margin draws.
 
-Each Check stands where it is written in its section, drawn from what the
-Library read: `Check <slug>` and its ID, then each part the Check has, in the
-order Claim, Holds when, Fails when, Evidence, Limits, Applied by, each label
-in the fixed-width face and each value as written. Applied by says how the
-Check is applied, as Fetch and Checks print it
-([checks.md](checks.md#how-applied)): `test: <test file> "<test name>"` for
-each tie in force, the test file going to its Description's page; otherwise
-`judgment`, `none yet`, or, in red, `test: none named yet` and `not stated`.
+**Checks.** Keep each Check in its section. Show `Check <slug>`, its
+ID and the fields the Library read in this order. Use Claim, Holds when,
+Fails when, Evidence, Limits and Applied by. Set labels in fixed width
+and preserve authored values.
 
-A heading that the Library could not read as a Check, and text in a Check
-block that it does not read, are shown with their lines as written, under
-what Validate says of them, in red.
+For [Applied by](checks.md#how-applied) show each active tie as
+`test: <test file> "<test name>"`. Link the file to its Description.
+Show any drift beside it in red, including a missing first reading.
+With no active tie, use `judgment`, `none yet` or, in red,
+`test: none named yet` or `not stated`.
+
+On served pages link each Check to its [Changed paths](#changed-paths)
+and [Reports](#reports), even when the current change or kept reports
+omit it. Rendering a record page reads neither changes nor reports.
+
+Preserve unread Check headings and unread lines of a Check block
+verbatim. Show them under the corresponding validation finding in red.
 
 <a id="margin"></a>
 
 ## The margin
 
-From the model: M109–128, M144–151.
+From the model: M112–114, M154–176, M191–201, M212–217, M271–273.
 
-Beside the main column stands the record's map: its relations in both
-directions, as the Library links them. It stays in view while the text
-scrolls, and scrolls on its own when it is longer than the window.
+Keep the record's linked relations visible beside the text. Let the
+margin scroll independently when it exceeds the window height.
 
-For a record of the first four layers it is one frame of four groups, always
-in this order and always present: **Behaviors**, **Assurances**,
-**Blueprints**, **Descriptions**; a group with nothing in it says `none`. A
-Blueprint with a `practice` line has a fifth group, **Disciplines**. Each
-group lists its relations under their words, as written on the page of the
-record they run from, and as Read says them on the other
-([relations.md](relations.md#read)):
+For each of the four project layers always show **Behaviors**,
+**Assurances**, **Blueprints** and **Descriptions**, in that order.
+Write `none` in an empty group. Add **Disciplines** for a Blueprint
+with a `practice` line or a Description naming a Discipline's Check.
+Use the following labels for both [directions](relations.md#read).
 
 | Relation | On the page of the record it runs from | On the page of the record it runs to |
 | --- | --- | --- |
@@ -254,11 +227,12 @@ record they run from, and as Read says them on the other
 | `bounded by`, or `bounds` written in the Assurance | `bounded by` | `bounded by it` |
 | `applies` | `applies` | `applies it` |
 | `practice` | `practice` | `practice it` |
+| `selects` | `selects` | `selects it` |
 
-The words from the record come before the words to it, each in the order of
-the table; the records under each, in ID order. A record goes in the group of
-its layer: a Description named by its place in the fixed-width face (`src/`,
-a folder; `the project root`); every other record by its title.
+Within each layer show outgoing relations before incoming ones. Use
+table order within each direction and ID order within each label.
+Show a Description's place in fixed width (`src/` for a folder or
+`the project root` for `.`). Use titles for other records.
 
 - **The whole product.** Every Assurance that bounds the whole product stands
   in the Assurances group of every page of the first four layers, under
@@ -267,20 +241,27 @@ a folder; `the project root`); every other record by its title.
 - **Descriptions.** A Description's group also lists, under `covers`, each
   path it covers, and under `placed above it`, each folder Description placed
   above its place, nearest first, in the words of the walk
-  ([relations.md](relations.md#walk)). On the page of a test file's
-  Description, each record under `applies` is followed by each of its Checks
-  that the file applies, with the test's name, and, for a tie not in force,
-  what Validate says of it, in red.
+  ([relations.md](relations.md#walk)).
+- **Checks.** On both sides of `applies`, the record's name is followed
+  by the Check's slug, going to its place, and the test name. For a tie
+  out of force, show in red the faults Validate gives for a missing or
+  misplaced file, a missing test name or a Check that does not declare
+  `test` (`APPLIES_KIND`). On both sides of `selects`, give the linked
+  slug and `for <glob>` as written, relative to the folder. This names
+  only the Check selected. It neither covers a file nor ties a test.
+  Show a line naming the record's own Check once, under its written verb.
 - **Not linked.** Each line of the Relations section that is not linked
   stands last, under `Not linked`, as written, with what Validate says of it,
   in red ([SPEC.md](SPEC.md#relations)).
 
-A Discipline's margin has three groups: **Pack**, its name and version,
-going to it in Home's [Disciplines](#disciplines); **Where it applies**, the
-Pack's globs, as Read says it, or `nowhere`; and **The project's own rule**, the
-Blueprints whose `practice` line names it, or `none`.
+For a Discipline show **Pack** with its name and version linked to
+[Disciplines](#disciplines) on Home. Follow with **Where it applies**
+(the Pack's globs or `nowhere`), then **The project's own rule**
+(Blueprints naming the Discipline with `practice`, or `none`). Add
+**Descriptions** when one names a Check of the Discipline.
 
-Each name in a margin is a `▸` name ([The sheet](#sheet)).
+Each other record's name links to its page and can [open here](#opening).
+An underlined Check slug goes straight to its place.
 
 <a id="opening"></a>
 
@@ -288,101 +269,100 @@ Each name in a margin is a `▸` name ([The sheet](#sheet)).
 
 Not in the model: the contract adds this.
 
-With the script, choosing a `▸` name opens that record without leaving the
-page, as a panel under the record whose margin named it: shifted in from the
-page's edge, laid over what follows, and scrolled into view. The panel holds
-the record as its page does, with its kind and `Close`, its title going to
-its page, its ID, what may be out of date, its summary and its text with its
-Checks, and its own margin, whose names open panels within it. One record is
-open from each margin: opening another replaces it, choosing the open one
-closes it, and the name is marked while it is open. `Close`, or Escape for the
-innermost panel, closes a panel and those opened within it, gives the focus
-back to the name that opened it and brings that name into view.
+With the script, choosing a `▸` name opens an inset panel below
+the record that named it. If loading fails, follow the original link.
+On success, scroll the panel into view and focus its linked title
+unless the reader moved focus elsewhere during loading. Include the
+record's kind, `Close`, ID, drift, summary, text, Checks and margin.
+Its margin can open further panels.
 
-The address's fragment names the chain of what is open, outermost first, each
-by its record's ID, separated by `/`; a page loaded with such a fragment opens
-the chain again. A fragment that names a Check's place, `#check-<slug>`, is
-left to the browser. Without the script, a name goes to its page.
+Allow one open record per margin and mark its name. Choosing another
+replaces it. Choosing the same name closes it. `Close` closes that
+panel and its descendants. Escape closes the innermost panel. Restore
+focus to the name that opened the closed panel and scroll it into view.
+
+Store the open record IDs in the address fragment, outermost first,
+separated by `/`. Restore those panels on load. Leave `#check-<slug>`
+to the browser. Without the script, follow the link to the record page.
 
 <a id="disciplines"></a>
 
 ## Disciplines
 
-From the model: M207, M251–260.
+From the model: M274, M329–339.
 
-Home's last set, at `/#disciplines`, with how many Disciplines it holds. Each
-Pack the project adopted, in the project file's order, by its name and
-version, at `/#pack-<name>`, with `applies to` and its globs or `nowhere`;
-under it, its Disciplines in ID order, each by its title, going to its page,
-and its summary. A Pack's name goes nowhere, as a folder's name does not, and
-in a folded set a Pack folds as a folder does.
-Under a Pack, in red, what Validate says of its copy. A folder under
-`intent/discipline/` that no adoption names is listed last, by its name, with
-what Validate says of it. With none adopted, the set says
+At `/#disciplines` show the total count and each Pack in project file
+order. Give the Pack name and version at `/#pack-<name>`. Follow
+`applies to` with the globs or `nowhere`. List the Disciplines in ID
+order with linked titles and summaries. Pack names behave like folder
+names, including folding.
+
+Show validation findings for a copy in red under its Pack. List any
+folder under `intent/discipline/` without an adoption last, by name,
+with its validation findings. When there are no adoptions, show
 `No Pack is adopted.`
 
 <a id="gaps"></a>
 
 ## Gaps
 
-From the model: M184, M186–187, M207.
+From the model: M250, M252–253, M274.
 
-The work nobody has done. First what Gaps finds, under its headings and in
-its order ([currency.md](currency.md#gaps)), each part with how many it holds
-and `none` when it holds none, each record going to its page:
+Show [Gaps](currency.md#gaps) in command order. Give a count for each
+group and `none` for an empty one. Link records to their pages.
 
-1. **Code nobody explains**: Gaps' items, each with the command that starts
-   it.
-2. **Behaviors and Assurances with no Check.**
-3. **Checks nothing applies**, each going to its place, with why: `none yet`,
-   `not stated`, or `test, but no test Description applies it`.
-4. **Descriptions that relate to nothing.**
+1. **Code nobody explains** includes the command to start each item.
+2. **Behaviors and Assurances with no Check** lists those records.
+3. **Checks nothing applies** links to each Check and gives its reason
+   (`none yet`, `not stated` or `test, but no test Description applies it`).
+4. **Descriptions that relate to nothing** lists unconnected Descriptions.
 
-Then, under `Drift`, what Drift finds ([currency.md](currency.md#drift)), in
-the same way:
+Follow with [Drift](currency.md#drift), using the same conventions.
+Under **Sources changed** list affected records and their changes.
+Under **Never stamped** list records with sources and no stamp.
 
-5. **Sources changed**: each record with a change under it, with each change
-   as Drift prints it.
-6. **Never stamped**: each record with sources and no Read against section.
+When Validate finds faults, add **Validate** and its **Faults** list at
+`#faults`. Use the [notice](#every-page) counts. Show each diagnostic
+as printed and link findings in record files to their records.
 
-Then, only when Validate finds a fault, under `Validate`, at `#faults`:
-**Faults**, with its count as the [notice](#every-page) gives it, and every
-diagnostic, as Validate prints them, each in a record's file going to that
-record.
-
-Not checked: what records mean; whether a Check is strong; whether a reread
-recorded by a stamp happened.
+The footer identifies what remains unchecked, including record meaning,
+Check strength and whether a declared reread took place.
 
 <a id="review"></a>
 
 ## Review
 
-From the model: M185, M208.
+From the model: M145–150, M251, M275–276.
 
-Served only. What [Review](currency.md#review) gives for the base the portal
-was started with (`--base`), or else for where the change starts, drawn in
-its order:
+Serve Review only on the local portal. Compare from `--base` when
+given or the default change base otherwise. Use [Review's
+order](currency.md#review).
 
-1. Review's first line, as it prints it.
-2. **Project file**: each change Review names.
-3. **Added**: each record, `added` in red, by its kind, its title going to its
-   page and its ID; its Checks by slug; its relations as written.
-4. **Removed**: each record, `removed` in red, by its title as it was, struck
-   through, its ID and its file at the base; and `related from`, each record
-   now that would relate to it.
-5. **Changed**: each record, `changed` in red, by its title going to its page
-   and its ID, then each change Review names: a move, the title or the summary
-   before and after; each section added, removed or changed, a changed one with
-   its lines as Review gives them, a removed line struck through in red and an
-   added line ruled in red; each Check added, removed or changed, a changed
-   one with each part that changed, as it is now, and as it was behind
-   `Before`; each relation added or removed, as written; `stamp rewritten`,
-   in blue; and `read against it`, `related from` and `applied by`, each
-   going to its page.
-6. **Dangling references**: each reference left pointing at nothing, as
-   Validate prints it.
-7. **For a judge of each new or changed Check's strength**: each such Check,
-   going to its place, with the command that gives the judge what they need.
+1. Show Review's first line verbatim.
+2. **Project file.** Show each change to the project file.
+3. **Added.** Mark each record `added` in red. Show the kind, linked
+   title, ID, Check slugs and relations as written.
+4. **Removed.** Mark each record `removed` in red. Strike through the
+   former title and show the ID and file at the base. Under `related
+   from` show the current records that would relate to it.
+5. **Changed.** Mark each record `changed` in red. Link its title and
+   show its ID. Include all applicable changes.
+   - Show moves and both versions of a changed title or summary.
+   - Show added, removed and changed sections. For changed sections use
+     Review's line diff. Strike through removed lines in red and mark
+     added lines with a red rule.
+   - Show Checks added, removed or changed. For each changed field,
+     show the current value and place the earlier one behind `Before`.
+   - When the context of an unchanged Check needs reconsideration, link
+     the Check and name the affected section. For a move, give both
+     sections. Keep the Check's unchanged fields out of the field diff.
+   - Show added and removed relations as written. Mark `stamp rewritten`
+     in blue. Link records under `read against it`, `related from` and
+     `applied by`.
+6. **Dangling references.** Print validation findings for lost targets.
+7. **For a judge of each new or changed Check's strength.** Link every
+   Check Review identifies, including those to reconsider, and give
+   the command to prepare its review.
 
 When Review refuses, the page gives its refusal as it prints it, and the
 command that starts the portal with a base, `intent portal --base REV`.
@@ -390,26 +370,80 @@ command that starts the portal with a base, `intent portal --base REV`.
 Not judged: what each change means, and whether it is right: that is the
 reader's to judge. Nothing records who judged.
 
+<a id="changed-paths"></a>
+
+## Changed paths
+
+From the model: M212–224, M246, M271–281.
+
+Served only, for a Check the project holds now. Give its ID, a link to
+its place labelled `Current Check`, a link to [Review](#review) and one
+to [Reports](#reports) for that ID. Read [the change](relations.md#change)
+with the portal's base, as for Review. If Git cannot read it, give the
+Library's refusal and what to do next. A refusal says nothing about which
+paths changed.
+
+Give the base and the two views a [judge](checks.md#judge-of-a-change)
+gets, using the paths and reasons from
+[Checks for a change](relations.md#checks-for-a-change).
+
+1. **The change it bears on** lists only the paths that brought this Check,
+   with why, including any matching folder rules. Give the focused Git
+   command only when a path brought the Check. Distinguish an empty change
+   from one that did not bring this Check.
+2. **The whole change** lists all changed paths, even those outside the
+   selection, and gives the Git command for the whole project.
+3. **Untracked files** lists every untracked path in the change separately.
+   Say to read these files as they are, since neither diff shows them.
+
+Show each command as text that can be selected whole, keeping the quoting,
+spacing and full base commit. The portal runs neither command, shows no file
+contents and starts no report form.
+
+Not checked: whether the change satisfies this Check.
+
 <a id="reports"></a>
 
 ## Reports
 
-From the model: M190, M209, M218–231.
+From the model: M256, M275–276, M285–298, M302–307.
 
-Served only. It opens with
+Serve Reports only on the local portal. Begin with
 `Each report is one agent's account of its change, and nothing adds them up.`
-Then the kept reports in the order [Reports](reports.md#reports)
-lists them, each by its name, going to its page, with when it was kept, how
-many paths it covers and since what, and its revision. A report that cannot
-be read is listed, in red, with why. Unkept forms are counted, as no account.
+Use the [Reports order](reports.md#reports). Link each kept name to its
+report and include the time kept, path count, base or explicit scope
+and revision. List unreadable reports with reasons in red. Count
+unkept forms separately.
 
-A report's page gives its header, then each Check block as the agent wrote
-it: the Check's ID going to its place, the result, how it was applied, the
-evidence and who judged; then each list under Handing on. It opens with
+For a Check, restrict the list and Check warnings to that exact ID as
+`intent reports --check` does. Link the ID to the current Check when
+it still exists. Link each report name to its matching block. Say when
+nothing matches.
+
+A report's page opens with
 `One agent's account of one change. Nothing here says that a Check passes.`
+Give the [kept header](reports.md#kept-report) with the form's name and
+version, when made and kept, revision, base or paths given, whether the
+change read from Git held uncommitted work, paths, the change fingerprint
+when made and, if different, when kept. Show the listed Check IDs and their
+basis with the blocks.
 
-No count of results is made across reports, and no result stands on a
-record's page.
+On the list and the report's page, warn in red when the code moved after
+the form was made. Separately, name the Checks whose basis changed between
+making and keeping the form. These comparisons end at submission.
+Repeat the code movement warning at each block, linking it to the
+header so that readers arriving at a block see the warning.
+
+Give the Check blocks in the order the agent wrote them. Match each to
+the header by ID. For each Check give its ID, original claim and
+basis fingerprint along with the agent's result, how
+it was applied and the evidence. Show who judged only for a result
+applied by judgment, as in [Reports](reports.md#reports). A listed Check whose block
+is missing follows with `(not read)`. Label the separate link to the Check's
+place `Current Check`. If it no longer exists, keep the ID and say so.
+Give each list under Handing on after the blocks.
+
+Keep results off record pages. Give no total across reports.
 
 <a id="help"></a>
 
@@ -417,11 +451,10 @@ record's page.
 
 Not in the model: the contract adds this.
 
-The words and what each names, in the model's words, how to move around and
-what each page of its strip holds, and the marks with what each means; so an
-export's Help says nothing of Review or Reports, nor of the marks only Review
-shows. It is a page of its own, there without the script; with the script,
-`?` lays it over the page.
+Explain the model's terms, each navigation link and the meaning of
+each mark. In an export omit Review, Changed paths, Reports and the
+marks specific to Review. Provide a standalone Help page. With the
+script, `?` opens it over the current page.
 
 <a id="outline"></a>
 
@@ -429,28 +462,31 @@ shows. It is a page of its own, there without the script; with the script,
 
 Not in the model: the contract adds this.
 
-With the script, `Outline` lays Home's sets over the page, the Disciplines
-last, the record being read marked and the folders around it open, and closes
-on Escape, on `Close` or on a click outside it. Without the script, `Outline`
-goes home.
+With the script, `Outline` opens Home's sets over the page, with
+Disciplines last. Mark the current record and open the folders that
+contain it. Close on Escape, `Close` or a click outside. Without the
+script, follow the link to Home.
 
 <a id="search"></a>
 
 ## Search
 
-From the model: M178.
+From the model: M244.
 
-With the script, the strip has a search field. What is typed is ranked as
-[Search](relations.md#search) ranks it, by the Library's own ranking over each
-record's title, summary, sections and Check claims, served to the page as
-`/_/rank.mjs`. Up to 12 records are listed, each by its kind as its page
-names it, its title going to its page and the Library's excerpt, with each Check whose claim holds a
-matched word named under it; when more match, the list ends with
-`12 of <n> shown`. When what is typed is exactly a record's ID, a Check's ID or
-the path of a code file, the first item goes to that record, to the Check's
-place, or to the Description that explains the file, or says `nothing
-explains <path>`. Enter goes to the first item; the arrow keys move through
-them; Escape empties the field.
+With the script, rank the query using the Library's
+[Search](relations.md#search) over titles, summaries, section prose
+and Check Claims. Serve the ranking code at `/_/rank.mjs`.
+
+List up to 12 records with kind, linked title, excerpt and the Checks
+whose Claims match. When more match, end with `12 of <n> shown`. For an
+exact ID put the record or Check first. For an exact code path put its
+Description first or show `nothing explains <path>`. Enter follows the
+first result or the one selected with the arrow keys. Escape clears
+the field. Clicking outside the list leaves the query available on refocus.
+
+If search cannot load, keep the query, say `Search unavailable.` and
+offer `Browse Outline` to reach the sets on Home. Retry on the next edit.
+Only a completed search can report that nothing matches.
 
 <a id="markdown"></a>
 
@@ -458,21 +494,20 @@ them; Escape empties the field.
 
 Not in the model: the contract adds this.
 
-A record's text is drawn from its Markdown: headings, paragraphs, lists,
-bulleted and numbered and nested, fenced code, block quotes, tables and
-rules; and within a line, code, emphasis, strong emphasis, links and
-autolinks. HTML written in a record is shown as text and never run, and an
-image is named and never loaded. A link to an `http` or `https` address goes
-there. A relative link to a record's file goes to that record's page. Any
-other link is shown as its words. A record or Check ID written in the text
-goes to its page when the project holds it. A line the drawing does not
-recognise is shown as written, so no text is lost.
+Render headings, paragraphs, nested ordered and unordered lists, fenced
+code, block quotes, tables and rules. Within a line render code, emphasis,
+strong emphasis, links and autolinks.
+
+Show raw HTML as text. Name images without loading them. Link HTTP and
+HTTPS addresses directly. Resolve relative links to record files as
+links to their pages. Show other links as text. Link known record and
+Check IDs to their pages. Preserve unrecognized lines as written.
 
 <a id="serving"></a>
 
 ## Serving
 
-From the model: M204, M211–214.
+From the model: M271–272, M278–281.
 
 `intent portal [DIR] [--port PORT] [--base REV]` finds the project from `DIR`,
 or from the working directory, serves its portal on `127.0.0.1` at `PORT`,
@@ -483,15 +518,14 @@ The portal of <name> is at http://127.0.0.1:<port>/
 It reads the files at each request and writes nothing. Stop it with Ctrl-C.
 ```
 
-It then serves until it is stopped, and exits 0. It refuses, writing nothing
-and serving nothing: no project found (`NO_PROJECT`); `DIR` that is not a
-folder, or `PORT` that is not a whole number from 0 to 65535 (`ARGS`); a port
-already in use (`PORT_IN_USE`).
+Exit 0 when stopped. Refuse without writing or serving if there is no
+project (`NO_PROJECT`), `DIR` is not a folder, `PORT` is not an integer
+from 0 to 65535 (`ARGS`) or the port is in use (`PORT_IN_USE`).
 
 - **It only reads.** Each request reads the project's files at that moment,
-  without the index, so nothing under `intent/` is written; the Review page
-  asks git, as Review does. It answers `GET` and `HEAD`, and refuses every
-  other method with 405.
+  without the index, so nothing under `intent/` is written. Only requests for
+  Review and Changed paths read the change from Git. It answers `GET` and
+  `HEAD`, and refuses every other method with 405.
 - **It answers this machine only.** It listens on `127.0.0.1` alone and
   refuses with 403 a request whose `Host` is not `127.0.0.1`, `localhost` or
   `[::1]` with its port, or whose `Origin` is another site's.
@@ -505,33 +539,34 @@ already in use (`PORT_IN_USE`).
 
 ## Exporting
 
-From the model: M205, M211–214.
+From the model: M271–272, M278–281.
 
-`intent portal --export OUT [DIR]` writes into the folder `OUT` every page
-that is exported ([Addresses](#addresses)), the assets, and the marker
-`_/export.json`, which lists every file it wrote, and prints
-`Wrote the portal of <name> to <OUT>: <n> pages.` An export holds no page of
-Review or Reports, no link to them and no word of a report. It reads
-like the service, and writes nothing but `OUT`.
+`intent portal --export OUT [DIR]` writes the [exported pages](#addresses),
+assets and a marker listing every exported file (`_/export.json`).
+Print `Wrote the portal of <name> to <OUT>: <n> pages.` Exclude Review,
+Changed paths, Reports, links to those pages and report contents. Read
+neither the change nor reports. Write only inside `OUT`.
 
-`OUT` must not exist, or must hold the marker of an earlier export, whose
-files are then removed before the new ones are written; a file there that the
-earlier export did not write is left, unless a page would take its place,
-which is refused. It is refused, writing nothing, with `EXPORT_PLACE` when
-`OUT` is inside the project's `intent/` or a code root, or holds the project;
-with `EXPORT_EXISTS` when it exists and holds no marker; and with
-`EXPORT_CONFLICT` when a file stands where a page would go. `--port` and
-`--base` are refused beside `--export` (`ARGS`).
+Use a new destination or one with a marker from a previous export.
+For another export there, remove the files named in the marker before
+writing the new files. Preserve every unrelated file. Check the
+following refusals before writing.
+
+| Code | Condition |
+| --- | --- |
+| `ARGS` | `--export` supplied with `--port` or `--base` |
+| `EXPORT_PLACE` | `OUT` lies within `intent/` or a code root, or contains the project |
+| `EXPORT_EXISTS` | The destination exists without an export marker |
+| `EXPORT_CONFLICT` | An unrelated file would be overwritten |
 
 <a id="limits"></a>
 
 ## What the portal does not do
 
-From the model: M211–214, M281–285, M289–291.
+From the model: M278–281, M360–364, M368–370.
 
-It writes nothing Intent reads. It runs nothing of the project's and nothing
-but `git`. It fetches nothing from the network. It never says that a Check
-passes, never adds results up, never puts a report's result on a record's
-page, and never exports a report. It makes no record, no relation and no tie
-of its own: a person who wants one asks an agent, and the portal shows it once
-it is written.
+The portal reads project data without changing it. It invokes Git
+locally, runs no project code and fetches no external content. It
+creates no records, relations or test ties. Readers see those after
+someone writes them. Reports remain local. A report describes one
+attempt and confers no standing on a Check.

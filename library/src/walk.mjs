@@ -1,6 +1,6 @@
-// The walk: from seeds (paths, IDs, words) up every edge, down one step, and the whole product.
+// The walk from paths, IDs and words, with individual Checks selected by path.
 import path from 'node:path';
-import { LAYER_ORDER, underIntent } from './ids.mjs';
+import { LAYER_ORDER, underIntent, atOrUnder } from './ids.mjs';
 import { globMatches } from './glob.mjs';
 import { isDir } from './fsx.mjs';
 import { score } from './words.mjs';
@@ -8,13 +8,14 @@ import { score } from './words.mjs';
 export const TIERS = ['Direct: at the paths, of the change, named or matched', 'One relation away', 'Further',
   'For the whole product, or an adopted practice'];
 
+export const appliesReason = (e) => `${e.from} applies its Check ${e.check}`;
+
 const cmpKey = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
 const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
 
 /** The adopted Packs that apply to a path, each with the first glob that matches. */
-export function packsFor(M, p) {
+export function packsFor(M, p, folder = isDir(path.join(M.root, p))) {
   const out = [];
-  const folder = isDir(path.join(M.root, p));
   for (const pack of M.project.packs) {
     const glob = pack.applies.find((g) => globMatches(g, p) || (folder && M.code.some((f) => (p === '.' || f.startsWith(p + '/')) && globMatches(g, f))));
     if (glob) out.push({ pack, glob });
@@ -25,13 +26,44 @@ export function packsFor(M, p) {
 /** The Disciplines of an adopted Pack: the records in its copy folder. */
 const disciplinesOf = (M, name) => [...M.records.values()].filter((r) => r.layer === 'discipline' && r.inFolder && r.pack === name);
 
+/** A path's parent folders, nearest first, including the project root. */
+function* foldersAbove(p) {
+  if (p === '.') return;
+  const parts = p.split('/');
+  for (let k = parts.length - 1; k >= 0; k--) {
+    yield { folder: k === 0 ? '.' : parts.slice(0, k).join('/'), distance: parts.length - k };
+  }
+}
+
+/** Group distinct path matches by the record holding each Check. They never seed the walk. */
+function pathSelections(files, selectors) {
+  const scoped = new Map(), seen = new Set();
+  for (const p of files) {
+    for (const { folder } of foldersAbove(p)) {
+      for (const e of selectors.get(folder) || []) {
+        if (!globMatches(e.glob, folder === '.' ? p : p.slice(folder.length + 1))) continue;
+        const reason = `${e.from} selects ${e.check} for ${e.glob} (matches ${p})`;
+        if (seen.has(reason)) continue;
+        seen.add(reason);
+        push(scoped, e.to, { check: e.check, reason });
+      }
+    }
+  }
+  return scoped;
+}
+
 /**
  * Walk from paths (project paths), IDs and words. `change` words the reason of a record file in a change.
- * Returns {records: [{id, tier, distance, late, reasons, marked}], checks: [check id], wordHits}.
+ * Returns {records: [{id, tier, distance, late, reasons, marked, selected, scoped?}], checks: [check id], wordHits}.
  */
 export function walk(M, { paths = [], ids = [], words = [], change = false } = {}) {
-  const seeds = [];
-  const descriptions = [...M.records.values()].filter((r) => r.layer === 'description' && r.place !== undefined);
+  const out = new Map(), inc = new Map(), selectors = new Map();
+  for (const e of M.edges) {
+    if (e.verb === 'selects') push(selectors, M.records.get(e.from).place, e);
+    else { push(out, e.from, e); push(inc, e.to, e); }
+  }
+  const seeds = [], files = new Set();
+  const descriptions = [...M.records.values()].filter((r) => r.layer === 'description');
   for (const p of paths) {
     if (underIntent(p)) {
       const rec = M.byFile.get(p);
@@ -42,18 +74,19 @@ export function walk(M, { paths = [], ids = [], words = [], change = false } = {
     for (const rec of descriptions) {
       if (rec.place !== p && rec.live.some((r) => r.verb === 'covers' && r.target === p)) seeds.push({ id: rec.id, d: 0, late: false, reason: `covers ${p}` });
     }
-    if (p !== '.') {
-      const parts = p.split('/');
-      for (let k = parts.length - 1; k >= 0; k--) {
-        const above = k === 0 ? '.' : parts.slice(0, k).join('/');
-        for (const rec of descriptions) {
-          if (rec.folder && rec.place === above) {
-            seeds.push({ id: rec.id, d: parts.length - k, late: false, reason: above === '.' ? `placed above ${p}, at the project root` : `placed above ${p}, at ${above}/` });
-          }
+    for (const { folder, distance } of foldersAbove(p)) {
+      for (const rec of descriptions) {
+        if (rec.folder && rec.place === folder) {
+          seeds.push({ id: rec.id, d: distance, late: false, reason: folder === '.' ? `placed above ${p}, at the project root` : `placed above ${p}, at ${folder}/` });
         }
       }
     }
-    for (const { pack, glob } of packsFor(M, p)) {
+    const folder = !change && isDir(path.join(M.root, p));
+    if (selectors.size) {
+      if (folder) { for (const f of M.code) if (atOrUnder(f, p)) files.add(f); }
+      else files.add(p);
+    }
+    for (const { pack, glob } of packsFor(M, p, folder)) {
       for (const rec of disciplinesOf(M, pack.name)) seeds.push({ id: rec.id, d: 1, late: true, reason: `Pack ${pack.name} applies to ${p} (${glob})`, down: true, pack: true });
     }
   }
@@ -70,8 +103,6 @@ export function walk(M, { paths = [], ids = [], words = [], change = false } = {
     }
   }
 
-  const out = new Map(), inc = new Map();
-  for (const e of M.edges) { push(out, e.from, e); push(inc, e.to, e); }
   const up = (starts) => {
     const dist = new Map();
     for (const s of starts) if (!dist.has(s.id) || dist.get(s.id) > s.d) dist.set(s.id, s.d);
@@ -107,15 +138,18 @@ export function walk(M, { paths = [], ids = [], words = [], change = false } = {
   for (const s of seeds) push(seedsOf, s.id, s);
   for (const r of downReasons) push(downOf, r.id, r);
   const orderKey = (id) => { const late = !dn.has(id); return [late ? 1 : 0, late ? dl.get(id) : dn.get(id), LAYER_ORDER.indexOf(M.records.get(id).layer), id]; };
+  const scoped = pathSelections(files, selectors);
   const list = [];
-  for (const id of new Set([...dn.keys(), ...dl.keys()])) {
+  for (const id of new Set([...dn.keys(), ...dl.keys(), ...scoped.keys()])) {
     const rec = M.records.get(id);
-    const late = !dn.has(id), distance = late ? dl.get(id) : dn.get(id);
+    const matches = scoped.get(id) || [];
+    const ordinary = dn.has(id) || dl.has(id);
+    const late = ordinary && !dn.has(id), distance = dn.get(id) ?? dl.get(id) ?? 1;
     const own = seedsOf.get(id) || [];
     const edgeReasons = [];
     for (const e of inc.get(id) || []) {
       if (!upReached.has(e.from)) continue;
-      edgeReasons.push({ from: e.from, text: e.verb === 'applies' ? `${e.from} applies its Check ${e.check}` : e.verb === 'bounded by' ? `bounds ${e.from}`
+      edgeReasons.push({ from: e.from, text: e.verb === 'applies' ? appliesReason(e) : e.verb === 'bounded by' ? `bounds ${e.from}`
         : e.verb === 'practice' ? `${e.from} holds a Check on this practice` : `${e.from} ${e.verb} it` });
     }
     for (const r of downOf.get(id) || []) {
@@ -124,15 +158,19 @@ export function walk(M, { paths = [], ids = [], words = [], change = false } = {
     }
     edgeReasons.sort((a, b) => cmpKey(orderKey(a.from), orderKey(b.from)));
     const reasons = [...new Set([...own.filter((s) => !s.pack).map((s) => s.reason), ...edgeReasons.map((x) => x.text),
-      ...(whole.has(id) ? ['bounds the whole product'] : []), ...own.filter((s) => s.pack).map((s) => s.reason)])];
+      ...(whole.has(id) ? ['bounds the whole product'] : []), ...own.filter((s) => s.pack).map((s) => s.reason),
+      ...matches.map((m) => m.reason)])];
     const marked = new Set();
     for (const s of own) for (const m of s.marks || []) marked.add(m);
     for (const e of inc.get(id) || []) if (e.verb === 'applies' && upReached.has(e.from)) marked.add(e.check);
     const tier = late ? 4 : distance === 0 ? 1 : distance === 1 ? 2 : 3;
     const order = rec.checks.map((c) => c.id);
-    list.push({ id, tier, distance, late, reasons, marked: order.filter((c) => marked.has(c)), layer: rec.layer });
+    const matchedIds = ordinary ? null : new Set(matches.map((m) => m.check));
+    const selected = matchedIds ? order.filter((c) => matchedIds.has(c)) : order;
+    list.push({ id, tier, distance, late, reasons, marked: order.filter((c) => marked.has(c)), selected,
+      ...(matches.length ? { scoped: matches } : {}), layer: rec.layer });
   }
   list.sort((a, b) => cmpKey([a.tier, a.distance, LAYER_ORDER.indexOf(a.layer), a.id], [b.tier, b.distance, LAYER_ORDER.indexOf(b.layer), b.id]));
   const records = list.map(({ layer, ...x }) => x);
-  return { records, checks: records.flatMap((it) => M.records.get(it.id).checks.map((c) => c.id)), wordHits };
+  return { records, checks: records.flatMap((it) => it.selected), wordHits };
 }

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runCommand } from '../../apps/cli/src/run.mjs';
 import { HELP } from '../../apps/cli/src/help.mjs';
-import { copyFixture, git, repo, readText } from '../support.mjs';
+import { REPO, copyFixture, git, repo, readText, write, FIXTURES } from '../support.mjs';
 import { server, tinyRepo, textOf } from './client.mjs';
 
 const T = { timeout: 60000 };
@@ -15,46 +15,56 @@ const A = { type: 'array', items: { type: 'string' } };
 const A1 = { type: 'array', items: { type: 'string' }, minItems: 1 };
 const schema = (properties, required) => ({ type: 'object', properties, additionalProperties: false, ...(required ? { required } : {}) });
 
-/** The tools as the commands contract lists them. */
-const EXPECTED = {
-  fetch: [schema({ args: A, base: S, more: S }), 'The intent bearing on paths, IDs or words, or on your change: each record and Check with why it is included, and what nothing covers.'],
-  search: [schema({ words: A1, more: S }, ['words']), 'Candidate records and Checks for words, with excerpts; lexical only.'],
-  read: [schema({ ids: A1 }, ['ids']), 'Records or Checks, complete, with their relations both ways; for a Check, the question a judge of its strength asks.'],
-  checks: [schema({ paths: A, base: S, judge: S }), "The Checks bearing on your change, how each is applied, and a report form to fill; with `judge`, one Check's material for a judge other than you."],
-  report: [schema({ form: S }), 'Check a filled report form against its rules and the change, and keep it, or say why not.'],
-  start: [schema({ codeRoot: A }), 'Create intent/ in this folder, and list the code nobody explains.'],
-  create: [schema({ layer: S, title: S, path: S }, ['layer']),
-    "Create a record with its ID and its layer's skeleton: a title for a Behavior, Assurance or Blueprint, a path for a Description."],
-  validate: [schema({}), 'Everything code can check in intent, each finding with its code, file and line.'],
-  review: [schema({ base: S }), 'What changed in intent since BASE, record by record and section by section, and what it affects.'],
-  gaps: [schema({}), 'Code nobody explains, Behaviors and Assurances with no Check, Checks nothing applies, and Descriptions that relate to nothing.'],
-  drift: [schema({ ids: A }), 'What changed under each record since it was last read against its sources.'],
-  stamp: [schema({ ids: A1 }, ['ids']), 'Record that each record was reread against its sources as they are now; nothing checks the reread.'],
-  follow: [schema({}), 'Move Descriptions after code moves and update covered paths, from git.'],
-  reports: [schema({ check: S, record: S, path: S, since: S }), "The kept reports that match, each as one agent's account, with no totals."],
-  adopt: [schema({ dir: S, applies: A }, ['dir']), 'Copy a Pack release as released and record where it applies; on an update, what changed.'],
-  guide: [schema({ topic: S }), 'The page on working on intent; with a topic, the page on using it, one page of what agents lean on for a kind of work, the model page or a contract.'],
+// Check each schema independently. Compare the literal descriptions with the published table.
+const contract = readText(REPO, 'spec/presentation.md');
+const table = contract.split('| Tool | Parameters | Required | Description |')[1].split('\n\n')[0];
+const descriptions = Object.fromEntries(table.split('\n').slice(2).map(line => {
+  const [, name, , , description] = line.split('|').map(cell => cell.trim());
+  return [name.slice(1, -1), description];
+}));
+const schemas = {
+  fetch: schema({ args: A, base: S, more: S }),
+  search: schema({ words: A1, more: S }, ['words']),
+  read: schema({ ids: A1 }, ['ids']),
+  checks: schema({ paths: A, base: S, judge: S, list: { type: 'boolean' } }),
+  report: schema({ form: S }),
+  start: schema({ codeRoot: A }),
+  create: schema({ layer: S, title: S, path: S }, ['layer']),
+  validate: schema({}),
+  review: schema({ base: S }),
+  gaps: schema({}),
+  drift: schema({ ids: A }),
+  stamp: schema({ ids: A1 }, ['ids']),
+  follow: schema({}),
+  reports: schema({ check: S, record: S, path: S, since: S }),
+  adopt: schema({ dir: S, applies: A }, ['dir']),
+  guide: schema({ topic: S }),
 };
 
-test('tools/list: every command but mcp, in their order, each with its description and the schema built from its arguments and options', T, async (t) => {
+test('tools/list returns each operation with its documented description, order and input schema', T, async (t) => {
   const rpc = server(t, copyFixture('tiny'));
   const listed = (await rpc.request('tools/list')).result;
   assert.deepEqual(Object.keys(listed), ['tools']);
   const names = Object.keys(HELP).filter((name) => name !== 'mcp' && name !== 'portal');
   assert.deepEqual(listed.tools.map((tool) => tool.name), names);
-  assert.deepEqual(Object.keys(EXPECTED), names);
+  assert.deepEqual(Object.keys(schemas), names);
+  assert.deepEqual(Object.keys(descriptions), names);
   for (const tool of listed.tools) {
     assert.deepEqual(Object.keys(tool), ['name', 'description', 'inputSchema'], tool.name);
-    assert.deepEqual(tool.inputSchema, EXPECTED[tool.name][0], tool.name);
+    assert.deepEqual(tool.inputSchema, schemas[tool.name], tool.name);
     assert.deepEqual(Object.keys(tool.inputSchema), ['type', 'properties', 'additionalProperties', ...(tool.inputSchema.required ? ['required'] : [])], tool.name);
-    assert.deepEqual(Object.keys(tool.inputSchema.properties), Object.keys(EXPECTED[tool.name][0].properties), tool.name);
-    assert.equal(tool.description, EXPECTED[tool.name][1], tool.name);
+    assert.deepEqual(Object.keys(tool.inputSchema.properties), Object.keys(schemas[tool.name].properties), tool.name);
+    assert.equal(tool.description, descriptions[tool.name], tool.name);
   }
   assert.equal((await rpc.close()).code, 0);
 });
 
 /** Each read tool's call, and the command line it mirrors. */
 const READS = [
+  ['checks', { paths: ['src/scheduler/queue.js'], list: true }, ['checks', '--list', 'src/scheduler/queue.js']],
+  ['checks', { paths: ['--list'], list: true }, ['checks', '--list', '--', '--list']],
+  ['checks', { list: false, judge: 'behavior:unknown:test' }, ['checks', '--judge', 'behavior:unknown:test']],
+  ['checks', { list: true, judge: 'behavior:unknown:test' }, ['checks', '--list', '--judge', 'behavior:unknown:test']],
   ['fetch', {}, ['fetch']],
   ['fetch', { args: ['src/scheduler/queue.js'] }, ['fetch', 'src/scheduler/queue.js']],
   ['fetch', { args: ['snooze', 'behavior:reminder-fires-time-once-even'] }, ['fetch', 'snooze', 'behavior:reminder-fires-time-once-even']],
@@ -134,6 +144,7 @@ test('arguments that do not fit a schema are the ARGS refusal, values the comman
   }
   // Where it has none, the text is an ARGS refusal of the same form.
   const misfits = [
+    ['checks', { list: 'false' }, 'list must be a boolean'],
     ['gaps', { foo: 1 }, 'unknown parameter foo; gaps takes no parameter'],
     ['fetch', { help: true }, 'unknown parameter help; fetch takes args, base, more'],
     ['start', { 'code-root': ['src'] }, 'unknown parameter code-root; start takes codeRoot'],
@@ -214,4 +225,44 @@ test('relative paths in a call resolve against the server folder, as a command r
   assert.equal(textOf(result), r.text);
   assert.match(r.text, /\nTook scheduler\/queue\.js as the path src\/scheduler\/queue\.js\.\n/);
   assert.equal((await rpc.close()).code, 0);
+});
+
+test('Report returns the same header finding over MCP and CLI and leaves the incomplete form alone', T, async (t) => {
+  const dir = tinyRepo(), form = '2026-12-13-3a01', file = `intent/.reports/${form}.md`;
+  const text = readText(FIXTURES, `forms/${form}.md`);
+  write(dir, { [file]: text });
+  const rpc = server(t, dir);
+  const result = await rpc.call('report', { form });
+  const cli = await command(dir, 'report', form);
+  assert.equal(cli.exitCode, 1);
+  assert.match(cli.text, /:2: error FORM_HEADER/);
+  assert.deepEqual([textOf(result), result.isError], [cli.text, false]);
+  assert.equal(readText(dir, file), text);
+  assert.equal(fs.existsSync(path.join(dir, 'intent/.reports/kept', `${form}.md`)), false);
+  assert.equal((await rpc.close()).code, 0);
+});
+
+test('a failed Git listing is never a successful empty change over CLI or MCP', T, async (t) => {
+  const dir = tinyRepo(), old = process.env.GIT_INDEX_FILE;
+  const broken = path.join(path.dirname(dir), 'damaged-index');
+  fs.writeFileSync(broken, 'broken\n');
+  try {
+    process.env.GIT_INDEX_FILE = broken;
+    const rpc = server(t, dir);
+    for (const name of ['checks', 'fetch', 'review']) {
+      const result = await rpc.call(name, { base: 'HEAD' });
+      const cli = await command(dir, name, '--base', 'HEAD');
+      assert.equal(cli.exitCode, 2, cli.text);
+      assert.match(cli.text, /^error CHANGE_READ/);
+      assert.deepEqual([textOf(result), result.isError], [cli.text, true]);
+    }
+    const listed = await rpc.call('checks', { paths: ['src/scheduler/queue.js'], list: true });
+    assert.equal(listed.isError, false);
+    assert.match(textOf(listed), /Checks bear/);
+    assert.equal(fs.existsSync(path.join(dir, 'intent/.reports')), false);
+    assert.equal((await rpc.close()).code, 0);
+  } finally {
+    if (old === undefined) delete process.env.GIT_INDEX_FILE;
+    else process.env.GIT_INDEX_FILE = old;
+  }
 });

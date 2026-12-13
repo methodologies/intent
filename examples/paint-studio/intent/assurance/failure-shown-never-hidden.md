@@ -1,39 +1,44 @@
 ---
 {"id":"assurance:failure-shown-never-hidden"}
 ---
-# A failure is shown, never hidden behind success
+# A failure stays visible while it matters
 
-When saving, opening a project or a limit fails, the artist is told, and the drawing stays usable.
+The studio tells the artist when a save, import or edit fails.
+The drawing stays usable.
 
 ## Holds under
 
-- the browser refusing storage, at start or on any save: the drawing in memory stays usable, and the message points to Save project;
-- a project that is refused: the message says what was wrong;
-- an edit refused at a capacity limit: the message says so, instead of the edit being silently dropped;
-- an undo or redo while one of these is shown.
-
-A save indicator that still reads as saved after an error is a breach.
-
-## Limits
-
-- It promises no saved copy once the browser's data is cleared.
-- Failures are shown in the page; nothing is logged or sent anywhere else.
+- If the browser blocks storage at startup or on save, keep the work
+  in memory and direct the artist to Save project. Showing a successful
+  save would mislead them.
+- If Open project rejects a file, identify the problem.
+- If an edit would exceed capacity, report the capacity refusal.
+- After Undo or Redo, identify the completed action and clear obsolete
+  errors. A current save failure takes priority over the action message.
 
 ### Check save-failure-never-hidden
 
-**Claim.** After an undo or redo, the status names the completed action and
-clears an error that no longer applies, but a current save failure stays
-shown.
+**Claim.** Undo and Redo replace a resolved error with the action taken.
+A failed save after the action remains visible.
 
-**Fails when.** Undo or redo hides a save failure that is still happening, or
-leaves a resolved error on screen.
+**Fails when.** The message still reports a resolved error or an action
+message hides the new save failure.
 
-**Evidence.** A browser test that undoes and redoes a Clear and reads the
-status after each; shows an import error, undoes, and reads that the error is
-gone; then makes storage throw, undoes, and reads that the message is an error
-about local saving and that the save indicator says autosave failed.
+**Evidence.** Clear a painted layer. Undo and redo the clear, comparing
+both the messages and pixels. Open invalid JSON, then undo and check
+that the import error disappears. Redo, make storage refuse writes
+and undo once more. The paint must return and the page must report
+that local saving failed.
+
+**Limits.** This sequence exercises a storage failure after Undo. It
+leaves the same failure after Redo unexamined.
 
 **Applied by.** test
+
+## Limits
+
+Clearing browser data removes the saved copy. The studio displays
+failures on the page. It sends no failure report elsewhere.
 
 ## Relations
 

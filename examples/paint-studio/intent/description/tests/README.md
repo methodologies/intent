@@ -1,23 +1,33 @@
 ---
 {"id":"description:tests"}
 ---
-# Finite model and browser examination
+# Tests compare the drawing in memory, in storage and on screen
 
-The tests show chosen editing failures with finite cases, and say what they cannot observe.
+Node exercises the document model. Playwright drives Pigment in
+Chromium and examines what the browser displays, saves and exports.
 
 ## How it works
 
-`model.test.mjs` runs the document model in Node and compares whole documents. `studio.spec.js` drives the running studio in Chromium through Playwright: visible controls, real pointer drags, the autosaved copy, canvas pixels, downloads, decoded exports, injected storage failures, the narrow layout and accessible names. The browser tests save screenshots for separate inspection. A passing test establishes its own cases only; what a run found belongs in a report, not here.
+`model.test.mjs` uses Node's test runner to compare documents and
+inspect the Undo and Redo histories. `studio.spec.js` gives each
+browser test a fresh context. It drives controls and drags, reads
+browser storage and canvas pixels, decodes exports, tests failures
+and saves screenshots for review.
 
 ## Why it is shaped this way
 
-The model can be decided exactly in Node, so its bounds and history are tested there; what only the browser shows, such as pixels, focus, layout and files, is tested in the browser.
+Document equality catches changes to layers that the artist cannot
+see. The browser tests can catch misplaced pixels, broken focus or
+a failure to save an otherwise correct document.
 
 ## What callers rely on
 
-- The tests use Node's test runner and assert, and Playwright as a development-only dependency. Browser state is isolated in each test's context.
-- The browser tests need a Playwright configuration that starts the studio's server and points the base URL at it; none is in this folder. Without browser binaries or a running server they cannot run.
-- Native file choosers, physical touch, assistive technology, other engines and worst-case performance are not observed by any test here.
+Run the model tests with Node. The browser tests need Playwright,
+Chromium and a configuration that starts the server and sets the
+base URL. This folder contains no such configuration.
+
+The tests leave native file dialogs, physical touch, assistive
+technology, other engines and worst-case performance unexamined.
 
 ## Relations
 
@@ -26,5 +36,5 @@ The model can be decided exactly in Node, so its bounds and history are tested t
 
 ## Read against
 
-- tests/model.test.mjs sha256:15fa16671e190302
-- tests/studio.spec.js sha256:19eb88a2835a967c
+- tests/model.test.mjs sha256:db21b6be77e06ffc
+- tests/studio.spec.js sha256:a6bb8aa854969bef

@@ -3,33 +3,36 @@
 ---
 # A canceled gesture leaves nothing behind
 
-A stroke or shape abandoned before release leaves no paint and no edit.
+Canceling a stroke or shape before release removes the preview and
+leaves the drawing and history unchanged.
 
 ## Outcome
 
-While a drag is in progress, what it would paint shows as a preview only. Pressing Escape, or the browser canceling the pointer, before release removes the preview and commits nothing: the drawing and its history are as they were before the drag began.
+During a drag the artist sees a preview. Escape or a pointer cancellation
+discards the preview. Undo and Redo still lead to the same edits as
+before the drag.
 
 ## Edge cases
 
-- Switching to another window in the middle of a drag cancels it the same way.
-- Choosing another tool, zooming, opening help, New, Try an example, Open project or any layer change in the middle of a drag cancels it first.
-- A stroke that reaches 10,000 points is canceled, with a message to try a shorter stroke.
+- Switching windows cancels the drag.
+- Choosing another tool, zooming, opening help, choosing New, Try an
+  example or Open project, or changing a layer cancels the drag first.
+- At 10,000 points the studio cancels the stroke and asks the artist
+  to try a shorter one.
 
 ### Check canceled-shape-leaves-nothing
 
-**Claim.** A drag canceled before release, by Escape or by the browser
-canceling the pointer, leaves the canvas, the document and its history as they
-were before the drag began.
+**Claim.** After Escape or a pointer cancellation during a drag, the
+canvas, document and history match their state before the drag.
 
-**Fails when.** After Escape or a canceled pointer in the middle of a drag,
-preview pixels remain, the document gained a mark, or Undo or Redo reaches
-something it did not reach before, as when the cancel commits the gesture and
-then undoes it.
+**Fails when.** A preview pixel or new mark remains, or the action changes
+where Undo or Redo leads. Committing the drag and then undoing it can
+leave the canvas looking right and still replace a pending Redo.
 
-**Evidence.** A test that starts a shape drag and presses Escape, then starts
-another and dispatches a pointercancel, and after each compares the canvas
-image, the autosaved document, the history counter and whether Redo is
-available with those from before the drag.
+**Evidence.** Start with a pending Redo. Drag a rectangle, watch its
+preview and press Escape. Repeat with a line and `pointercancel`.
+Compare the canvas, saved document, history count and available
+history steps before and after each attempt.
 
 **Applied by.** test
 

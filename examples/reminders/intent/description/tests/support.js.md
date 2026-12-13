@@ -1,26 +1,28 @@
 ---
 {"id":"description:tests.support-js"}
 ---
-# What the tests start from: the app opened on a new store file
+# Opening a reminder store for a test
 
-`support.js` gives each test a store file of its own and opens the app on it
-the way a fresh process would.
+`support.js` gives each test a separate store path. Reopening that
+path lets a test see which entries survived.
 
 ## How it works
 
 `storeFile` makes a new folder and names a file in it. `openApp` opens the
-store, the queue, a notifier and the scheduler on that file, and keeps nothing
-from an earlier call: two calls on one file are two processes one after the
-other. `sentFor` gives the notifications one reminder received.
+store, the queue, a notifier and the scheduler on that file. Each call
+constructs fresh objects in the calling process. `sentFor` gives the
+notifications sent for one reminder.
 
 ## Why it is shaped this way
 
-A restart is tested by opening the app twice on one file, since nothing but
-the file survives a real restart.
+The restart test calls `openApp` in a fresh process for each start to
+rule out state kept only in memory. The crash test kills a process that
+has just returned a confirmation.
 
 ## What callers rely on
 
-- `openApp` shares nothing between calls but the file.
+- `openApp` builds new objects. Tests that need a process boundary must
+  start a separate process as well.
 
 ## Relations
 

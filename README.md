@@ -1,89 +1,88 @@
 # Intent
 
-A coding agent starts each task with the task and the code. What the software
-is meant to do for the people who use it, what it must never do, what was
-agreed about its design: none of that is in front of it. So it writes a change
-that runs, passes the tests that exist, and breaks a promise nobody told it
-about.
+Intent helps you understand and shape the software you build with
+coding agents.
 
-Intent keeps a project's intent where its agents can use it. In the project's
-own repository it holds five layers of plain Markdown records: Behaviors (what
-the software does), Assurances (how well and how safely it must do it),
-Blueprints (the design that was agreed), Descriptions (how the code actually
-works) and Disciplines (how to build well, adopted from Packs). Inside the
-records are Checks: claims about the software, each saying what would show it
-false.
+Writing code is one of the ways you get to know your software. You
+uncover assumptions, weigh tradeoffs and learn how the pieces depend on
+each other. As agents take on more of that work, the implementation can
+grow much faster than your understanding of it.
 
-Before an agent writes code, Intent gives it what its change must keep, with
-the reason each item is there. After, it gives the Checks that bear on what
-the agent changed. The agent applies them and reports what held. Intent runs
-no test and never says that a Check passes: it keeps the record and finds
-exactly what bears on a change.
+With Intent, you and your agents develop a written account of the
+software alongside the code. It brings together what you mean to build,
+the reasoning behind the design and how the software actually works.
 
-An agent that uses a project's intent to do its own work reads
-[spec/USING.md](spec/USING.md) first. An agent that writes and keeps the
-intent reads [spec/OPERATING.md](spec/OPERATING.md). `intent guide using` and
-`intent guide` print them.
+## The intent behind the software
 
-## Install
+That account lives in your repository as linked Markdown records under
+`intent/`. You can read it in the [Portal](docs/how-to/read-the-intent-in-the-portal.md),
+follow an outcome to the code that delivers it, or start with a file
+and trace it back to the intent it serves.
+
+**Behaviors** describe the outcomes people expect. **Assurances** set
+the standards for qualities such as reliability, speed and privacy.
+**Blueprints** record the structure you chose and the alternatives you
+ruled out. **Disciplines** capture the practices you adopt across projects.
+
+**Descriptions** bring the implementation into view. The agent that
+wrote the code can explain how it works, why it chose that approach and
+what other parts of the system rely on. You can see where the software
+differs from what you had in mind and decide which details future
+changes should preserve.
+
+## Checks
+
+As you capture the intent behind your software, you also derive
+**Checks** to protect it in the implementation.
+
+An agent can write code and tests that agree on the same mistake.
+A Check draws its expectations from the project’s intent. It states a
+claim about the software and identifies the evidence that would refute it.
+It lives in the passage that gives it meaning, in any of the five layers.
+
+A good Check catches a plausible mistake while leaving room for the
+different ways of getting it right. It can outlive both the code it
+examines and the test that first applied it.
+
+## As the software changes
+
+An agent picking up a task can find the intent behind the files it
+expects to edit. Afterward, Intent lists the Checks it selected for
+the changed files and explains why. The agent applies them through tests
+or judgment and reports what the evidence showed and what remains
+unknown.
+
+Some mistakes take your knowledge of the project to spot. Once you
+explain one, you and your agent can clarify an expectation, strengthen
+a Check or improve the test that applies it. The next agent has a way
+to catch the same mistake, even if it took no part in the conversation.
+
+## Get started
+
+Install with Node.js 22.23.2 or later. Intent has no runtime dependencies.
 
 ```sh
 npm install --global @methodologies/intent
 ```
 
-Node.js 22.23.2 or later. The package has no runtime dependencies. See
-[docs/how-to/install.md](docs/how-to/install.md), including how to connect an
-MCP host with `intent mcp`.
+Run `intent start` at the root of a new or existing project. You can
+begin with an outcome you want or with code you already have.
 
-## Use
+- `intent guide` gives an agent the [guide to writing intent](spec/OPERATING.md).
+- `intent guide using` gives it the [guide to working from intent](spec/USING.md).
+- `intent portal` prints a local address where you can explore the project.
 
-An agent writing code:
+## Further reading
 
-```sh
-intent fetch snooze src/reminders/snooze.js         # the intent bearing on the task
-intent checks                                         # after the change: the Checks to apply, and a report form
-intent report <form>                                  # the filled form, checked and kept
-```
-
-A person reading the intent, or judging a change an agent made to it:
-
-```sh
-intent portal                                         # the project's intent as pages, on this machine; it writes nothing
-```
-
-An agent working on intent:
-
-```sh
-intent start
-intent create behavior "A reminder fires at its time, once, even if the app was closed"
-intent validate
-intent gaps
-intent drift
-```
-
-`intent` alone prints the code-work flow; `intent --help` lists every command.
-
-## Read more
-
-- [docs/](docs/README.md): how-to guides, how Intent works, and the reference.
-- [base/](base/README.md): what agents lean on to write a project's intent
-  well: the principles, a page for each layer, deriving and judging Checks,
-  and keeping intent true.
-- [spec/SPEC.md](spec/SPEC.md): the model, and the contracts that spell it
-  out, each for one subject: [project](spec/project.md),
-  [records](spec/records.md), [checks](spec/checks.md),
-  [relations](spec/relations.md), [reports](spec/reports.md),
-  [currency](spec/currency.md), [packs](spec/packs.md) and
-  [presentation](spec/presentation.md).
-- [examples/reminders/](examples/reminders/README.md): the small app these
-  pages take their examples from, with its code, its tests and its intent. [examples/paint-studio/](examples/paint-studio/README.md): a larger
-  one.
+- [Installation and MCP setup](docs/how-to/install.md)
+- [Documentation](docs/README.md) and [the model and contracts](spec/SPEC.md)
+- [Base](base/README.md) on writing records and challenging Checks
+- [Reminders](examples/reminders/README.md) and [Paint Studio](examples/paint-studio/README.md)
 
 ## License and policies
 
-[CC0-1.0 OR 0BSD](LICENSE), at your option. The full texts are in
-[LICENSE.CC0-1.0](LICENSE.CC0-1.0) and [LICENSE.0BSD](LICENSE.0BSD).
-[Third-party material](THIRD_PARTY.md) keeps its own terms.
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to send questions and feedback,
-and [SECURITY.md](SECURITY.md) says what Intent reads, writes and runs, and
-how to report a problem.
+Choose [CC0-1.0 or 0BSD](LICENSE). Read the full
+[CC0-1.0](LICENSE.CC0-1.0) and [0BSD](LICENSE.0BSD) texts.
+[Third-party material](THIRD_PARTY.md) retains its own terms.
+See [Contributing](CONTRIBUTING.md) for feedback and
+[Security](SECURITY.md) for data access and reporting a problem.

@@ -1,24 +1,43 @@
 ---
 {"id":"description:tests.model-test-mjs"}
 ---
-# Model tests in Node: whole documents compared
+# The model tests compare entire documents through Undo and Redo
 
-`model.test.mjs` runs the document model in Node's test runner, with no browser, and compares whole documents with deep equality.
+The seven Node tests in `model.test.mjs` exercise drawing limits,
+history and validation without a browser.
 
 ## How it works
 
-Each test builds a `Studio` or a document directly. The blank and example documents are checked against validation and a parse round trip. Forty edits are undone and redone, with a change to the current document after the last redo to catch a shared snapshot. Forty-five edits are made against the history bound and the redo branch. Layer order, names, opacity and visibility, changed in one edit, are restored at once. Fifteen invalid documents are each refused by `replace` with the document and history untouched, and malformed and oversized project text is refused by `parseProject`. The capacity limit, the hidden-layer refusal and the kept last layer are checked, and so are mark cloning and the no-op edit.
+- Validate the blank drawing and example. Serialize the example,
+  parse it and compare the whole document.
+- Add 40 marks. Undo and redo each edit, comparing the document
+  with an independent snapshot at each step. Change a point in the
+  current drawing after Redo and look for it in an earlier snapshot.
+- Add 45 marks. Check the 40-entry bound, every remaining mark after
+  each Undo and the effect of a new edit on a pending Redo.
+- Change layer order, name, opacity and visibility together. Compare
+  the whole drawing after Undo and Redo.
+- Try 15 invalid replacements with both histories populated. After
+  every refusal compare the document, past and future. Try malformed
+  JSON and valid project text padded to exactly 2 MiB, then add one
+  space.
+- Try a 1,201st mark, removal of the last layer and painting on a
+  hidden layer. Compare the whole drawing after the capacity refusal.
+- Mutate a point after passing its mark to the model. Check that an
+  empty edit returns `false` and leaves the history length at one.
 
 ## Why it is shaped this way
 
-Deep equality of whole documents catches a change anywhere in the document, not only in the field a test looked at.
+A model can restore the right number of strokes in the wrong order.
+Counting them alone misses that failure. A refusal that clears Redo
+can also go unnoticed if the test starts with empty history.
 
 ## What the tests leave unobserved
 
-- The oversized project text is a run of spaces, which the JSON parser would refuse anyway: it shows that oversized text is refused, not that the size is checked before parsing.
-- Refusals are checked as thrown errors; what the artist is shown is left to the browser tests.
-- Every refusal is made while the history is empty, so a refusal that wiped the history would pass.
-- After each of the forty undos only the number of marks is read, not the whole document.
+The size case distinguishes the accepted limit from one byte over.
+It cannot establish that the parser measures the text before parsing
+JSON. Inspect the order in the code. The tests observe thrown errors.
+Only a browser test can show how the page presents them.
 
 ## Relations
 
@@ -34,13 +53,13 @@ Deep equality of whole documents catches a change anywhere in the document, not 
 
 ## Read against
 
-- tests/model.test.mjs sha256:15fa16671e190302
-- description:src.model-js:example-valid sha256:2e63cc6ba8848eab
-- assurance:document-stays-within-declared:forty-edits-undo-redo sha256:748e9f4e05665775
-- blueprint:one-plain-document-model-owns:snapshots-not-aliased sha256:3b0a9a007594430c
-- assurance:document-stays-within-declared:oldest-edit-dropped sha256:840e90d495d3f3c5
-- behavior:undo-redo-restore-whole-edits:undo-restores-edits sha256:dcebb0a32396cc41
-- assurance:nothing-replaces-drawing-before:invalid-import-rejected sha256:74ae30b716964f2a
-- assurance:document-stays-within-declared:capacity-rejected-whole sha256:481b449e6822c926
-- description:src.model-js:no-op-no-history sha256:0ea9a25be44d209d
-- description:src.model-js:mark-input-cloned sha256:cd310c4fa14cbbd5
+- tests/model.test.mjs sha256:db21b6be77e06ffc
+- description:src.model-js:example-valid sha256:a7bea021bcb635fe
+- assurance:document-stays-within-declared:forty-edits-undo-redo sha256:1baa957a6576e159
+- blueprint:one-plain-document-model-owns:snapshots-not-aliased sha256:f267201d185dd2cd
+- assurance:document-stays-within-declared:oldest-edit-dropped sha256:e9b9e18fdaf4e021
+- behavior:undo-redo-restore-whole-edits:undo-restores-edits sha256:158fa4e5a15b089b
+- assurance:nothing-replaces-drawing-before:invalid-import-rejected sha256:988e1afbe0a5e65d
+- assurance:document-stays-within-declared:capacity-rejected-whole sha256:9c21fff463a76228
+- description:src.model-js:no-op-no-history sha256:eeafa77b9e5fa89a
+- description:src.model-js:mark-input-cloned sha256:fbe8a20818e3bc1f

@@ -59,6 +59,191 @@ test('stamp refuses a missing source and a misplaced Read against section, writi
   assert.equal(readText(cwd, 'intent/description/src/main.js.md'), before);
 });
 
+for (const [stage, folder, name] of [
+  ['staged', 'old', 'café.js'],
+  ['committed', 'old', 'café.js'],
+  ['followed by a sibling edit', 'old/[id]', 'plain.js'],
+]) {
+  test(`follow reads the literal path of ${folder}/${name} after a folder move (${stage})`, async () => {
+    const cwd = repo({ [`${folder}/${name}`]: 'moved\n' });
+    if (folder === 'old/[id]') write(cwd, { 'old/i/plain.js': 'sibling\n' });
+    await run(cwd, 'start');
+    const file = `intent/description/${folder}/README.md`;
+    const description = record('description:old', 'Old folder', 'Code for this feature.\n');
+    write(cwd, { [file]: description });
+    git(cwd, 'add', '-A');
+    git(cwd, 'commit', '-q', '-m', 'describe folder');
+    git(cwd, 'mv', folder, 'new');
+    if (stage !== 'staged') git(cwd, 'commit', '-q', '-m', 'move folder');
+    if (folder === 'old/[id]') {
+      write(cwd, { 'old/i/plain.js': 'edited later\n' });
+      git(cwd, 'commit', '-qam', 'edit another folder');
+    }
+    const moved = await run(cwd, 'follow');
+    assert.equal(moved.exitCode, 0, moved.text);
+    assert.match(moved.text, /^1 Description moved, 0 covered paths updated, 0 moves could not be resolved\./);
+    assert.ok(!fs.existsSync(path.join(cwd, file)));
+    assert.equal(readText(cwd, 'intent/description/new/README.md'), description);
+    assert.match((await run(cwd, 'follow')).text, /^Nothing to follow/);
+  });
+}
+
+test('follow never replaces the folder Description when code moves to README', async () => {
+  const cwd = await project();
+  const folder = 'intent/description/lib/README.md', source = 'intent/description/src/main.js.md';
+  write(cwd, { [folder]: readText(cwd, folder).replace('- covers lib/one.js', '- covers lib/one.js\n- covers src/main.js') });
+  assert.equal((await run(cwd, 'stamp', 'description:lib')).exitCode, 0);
+  const before = [readText(cwd, folder), readText(cwd, source)];
+  git(cwd, 'mv', 'src/main.js', 'lib/README');
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, 1, result.text);
+  assert.match(result.text, /src\/main\.js: .*README/);
+  assert.deepEqual([readText(cwd, folder), readText(cwd, source)], before);
+});
+
+test('a file with coverage alone can move to README, preserving the rest of the record byte for byte', async () => {
+  const cwd = await project(), file = 'intent/description/src/main.js.md';
+  const before = '\ufeff' + readText(cwd, file).trimEnd().replaceAll('\n', '\r\n');
+  write(cwd, { [file]: before });
+  git(cwd, 'mv', 'src/extra.js', 'lib/README');
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, 0, result.text);
+  assert.equal(readText(cwd, file), before.replaceAll('src/extra.js', 'lib/README'));
+  assert.equal((await run(cwd, 'validate')).exitCode, 0);
+});
+
+for (const target of [' leading.js', 'src/other.js ']) {
+  test(`follow leaves a covered path alone when its new name would read back differently: ${JSON.stringify(target)}`,
+    { skip: process.platform === 'win32' && target.endsWith(' ') }, async () => {
+      const cwd = await project(), file = 'intent/description/src/main.js.md';
+      const before = readText(cwd, file);
+      // src/other.js already exists. Losing the final space would silently point at it.
+      git(cwd, 'mv', 'src/extra.js', target);
+      const result = await run(cwd, 'follow');
+      assert.equal(result.exitCode, 1, result.text);
+      assert.match(result.text, /src\/extra\.js: .*covers/);
+      assert.equal(readText(cwd, file), before);
+    });
+}
+
+test('a blocked parent leaves the move unresolved while other Descriptions, covers and stamps move together', async () => {
+  const cwd = await project();
+  const parent = 'intent/description/src/main.js.md', blocked = 'intent/description/src/other.js.md';
+  const extra = 'intent/description/src/extra.js.md', moved = 'intent/description/src/moved.js.md';
+  write(cwd, {
+    [extra]: record('description:extra', 'Extra', 'The covered file.\n'),
+    [blocked]: record('description:other', 'Other', 'Another file.\n'),
+  });
+  assert.equal((await run(cwd, 'stamp', 'description:extra', 'description:other')).exitCode, 0);
+  const before = [parent, extra, blocked].map(file => readText(cwd, file));
+  fs.mkdirSync(path.join(cwd, 'src/main.js.md'));
+  const target = 'src/main.js.md/other.js';
+  git(cwd, 'mv', 'src/other.js', target);
+  git(cwd, 'mv', 'src/extra.js', 'src/moved.js');
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, 1, result.text);
+  assert.match(result.text, /^1 Description moved, 1 covered path updated, 1 move could not be resolved\./);
+  assert.ok(result.text.includes(parent));
+  assert.equal(readText(cwd, parent), before[0].replaceAll('src/extra.js', 'src/moved.js'));
+  assert.equal(readText(cwd, moved), before[1].replaceAll('src/extra.js', 'src/moved.js'));
+  assert.equal(readText(cwd, blocked), before[2]);
+  const created = await run(cwd, 'create', 'description', target);
+  assert.deepEqual(codes(created), ['CREATE_PLACE_TAKEN']);
+  assert.ok(created.text.includes(parent));
+  assert.equal((await run(cwd, 'follow')).exitCode, 1);
+});
+
+test('two destinations that require one path as both file and folder leave both records in place', async () => {
+  const cwd = await project(), first = 'intent/description/src/main.js.md', second = 'intent/description/src/other.js.md';
+  write(cwd, { [second]: record('description:other', 'Other', 'Another file.\n') });
+  const before = [first, second].map(file => readText(cwd, file));
+  fs.mkdirSync(path.join(cwd, 'x.md'));
+  git(cwd, 'mv', 'src/main.js', 'x');
+  git(cwd, 'mv', 'src/other.js', 'x.md/y');
+  git(cwd, 'mv', 'src/extra.js', 'src/extra copy.js');
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, 1, result.text);
+  assert.match(result.text, /^0 Descriptions moved, 1 covered path updated, 2 moves could not be resolved\./);
+  assert.match(result.text, /src\/main\.js: .*x\.md/);
+  assert.match(result.text, /src\/other\.js: .*x\.md/);
+  assert.equal(readText(cwd, first), before[0].replaceAll('src/extra.js', 'src/extra copy.js'));
+  assert.equal(readText(cwd, second), before[1]);
+  assert.ok(!fs.existsSync(path.join(cwd, 'intent/description/x.md')));
+});
+
+test('follow never moves a Description where the project reader would skip it', async () => {
+  const cwd = await project(), file = 'intent/description/src/main.js.md', before = readText(cwd, file);
+  fs.mkdirSync(path.join(cwd, '.internal'));
+  git(cwd, 'mv', 'src/main.js', '.internal/main.js');
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, 1, result.text);
+  assert.match(result.text, /src\/main\.js: .*hidden/);
+  assert.equal(readText(cwd, file), before);
+});
+
+test('a missing place claimed as both file and folder cannot move either Description', async () => {
+  const cwd = await project(), root = 'intent/description/README.md', file = 'intent/description/lib.md';
+  write(cwd, { [root]: record('description:root', 'Root', 'The project.\n'), [file]: record('description:file', 'File', 'A file.\n') });
+  const originals = [root, file].map(name => readText(cwd, name));
+  git(cwd, 'mv', 'lib', 'README');
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, 1, result.text);
+  assert.match(result.text, /0 Descriptions moved, 2 covered paths updated, 1 move could not be resolved/);
+  assert.match(result.text, /lib: .*file and .*folder/);
+  assert.deepEqual([root, file].map(name => readText(cwd, name)), originals);
+  assert.ok(readText(cwd, 'intent/description/lib/README.md').includes('covers README/one.js'));
+});
+
+test('a folder and a file need distinct Description destinations on this volume', async () => {
+  const cwd = await project();
+  const same = fs.existsSync(path.join(cwd, 'intent/description/lib/readme.md'));
+  git(cwd, 'mv', 'lib', 'pkg');
+  git(cwd, 'mv', 'src/main.js', 'pkg/readme');
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, same ? 1 : 0, result.text);
+  const folder = same ? 'lib/README.md' : 'pkg/README.md';
+  const file = same ? 'src/main.js.md' : 'pkg/readme.md';
+  assert.match(readText(cwd, 'intent/description/' + folder), /"description:lib"/);
+  assert.match(readText(cwd, 'intent/description/' + file), /"description:src.main-js"/);
+});
+
+test('a Description cannot be placed through a symbolic link', async () => {
+  const cwd = await project(), file = 'intent/description/src/main.js.md', before = readText(cwd, file);
+  const outside = tempDir();
+  fs.symlinkSync(outside, path.join(cwd, 'intent/description/pkg'), 'junction');
+  fs.mkdirSync(path.join(cwd, 'pkg'));
+  git(cwd, 'mv', 'src/main.js', 'pkg/new.js');
+  assert.equal((await run(cwd, 'follow')).exitCode, 1);
+  assert.deepEqual(codes(await run(cwd, 'create', 'description', 'pkg/new.js')), ['CREATE_PLACE_TAKEN']);
+  assert.deepEqual(fs.readdirSync(outside), []);
+  assert.equal(readText(cwd, file), before);
+});
+
+test('a new filename that cannot take the .md suffix leaves its Description in place', { skip: process.platform === 'win32' }, async t => {
+  const cwd = await project(), file = 'intent/description/src/main.js.md', before = readText(cwd, file);
+  const target = 'src/' + 'a'.repeat(253);
+  try {
+    fs.lstatSync(path.join(cwd, 'intent/description', target + '.md'), { throwIfNoEntry: false });
+    return t.skip('this volume accepts the longer filename');
+  } catch (e) { assert.equal(e.code, 'ENAMETOOLONG'); }
+  git(cwd, 'mv', 'src/main.js', target);
+  const result = await run(cwd, 'follow');
+  assert.equal(result.exitCode, 1, result.text);
+  assert.match(result.text, /ENAMETOOLONG/);
+  assert.deepEqual(codes(await run(cwd, 'create', 'description', target)), ['CREATE_PLACE_TAKEN']);
+  assert.equal(readText(cwd, file), before);
+});
+
+test('follow writes dollar signs literally in covered paths and stamps', async () => {
+  const cwd = await project();
+  git(cwd, 'mv', 'src/extra.js', 'src/$$.js');
+  const moved = await run(cwd, 'follow');
+  assert.equal(moved.exitCode, 0, moved.text);
+  const text = readText(cwd, 'intent/description/src/main.js.md');
+  assert.ok(text.includes('covers src/$$.js\n'));
+  assert.ok(text.includes('- src/$$.js sha256:'));
+});
+
 test('follow resolves a plain move, a committed rename and a folder move, and refuses a merge', async () => {
   const cwd = await project();
   fs.renameSync(path.join(cwd, 'src/main.js'), path.join(cwd, 'src/entry.js'));
@@ -102,7 +287,7 @@ test('the form and the judge material name the whole base commit in the command 
   const root = /^[A-Za-z0-9_./:@%+=,-]+$/.test(cwd) ? cwd : `'${cwd.replace(/'/g, "'\\''")}'`;
   assert.ok(form.includes(`\n- Show the change with: git -C ${root} diff --relative ${head}\n`), form);
   const j = await run(cwd, 'checks', '--judge', 'behavior:b:holds');
-  assert.ok(j.text.endsWith(`\n  git -C ${root} diff ${head} -- src/main.js\n\nThe author writes your decision in the report, and who made it.\n`), j.text);
+  assert.ok(j.text.endsWith(`\n  git --literal-pathspecs -C ${root} diff --relative ${head} -- src/main.js\n\nThe whole change:\n  src/main.js\n  git -C ${root} diff --relative ${head}\n\nThe author records your decision and your name in the report.\n`), j.text);
 });
 
 test('review lists under a removed record the records that would have an edge to it, not an Assurance that bounds it', async () => {
@@ -166,4 +351,23 @@ test('a Check\'s six fields, each a paragraph on any number of lines, are printe
     + '      evidence: (none) -> A test that runs it twice and compares.\n      limits: (none) -> Says nothing of a third run.\n'), review.text);
   const created = await run(cwd, 'create', 'behavior', 'Another outcome');
   for (const label of ['Claim', 'Holds when', 'Fails when', 'Evidence', 'Limits', 'Applied by']) assert.ok(created.text.includes(`\n  **${label}.** `), label);
+});
+
+test('a broken covers line gives a lead on lost Checks without making it a live route', async () => {
+  const cwd = await project();
+  const original = (await run(cwd, 'checks', '--list', 'src/extra.js')).text;
+  assert.match(original, /judgment +behavior:b:holds/);
+  fs.renameSync(path.join(cwd, 'src/extra.js'), path.join(cwd, 'src/more.js'));
+  for (const args of [[], ['src/extra.js', 'src/more.js']]) {
+    const r = await run(cwd, 'checks', '--list', ...args);
+    assert.match(r.text, /^0 Checks bear/);
+    assert.match(r.text, /src\/extra\.js: COVERS_MISSING at intent\/description\/src\/main\.js\.md:\d+ \(description:src\.main-js\)/);
+    assert.match(r.text, /Possible Checks from this Description, outside this selection: behavior:b:holds/);
+    assert.doesNotMatch(r.text, /judgment +behavior:b:holds/);
+    const j = await run(cwd, 'checks', '--judge', 'behavior:b:holds', ...args);
+    assert.match(j.text, /^error JUDGE_NOT_IN_CHANGE/);
+  }
+  const moved = await run(cwd, 'follow');
+  assert.equal(moved.exitCode, 0, moved.text);
+  assert.match((await run(cwd, 'checks', '--list')).text, /judgment +behavior:b:holds/);
 });

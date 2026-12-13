@@ -58,6 +58,11 @@ test('the answers the two how-to guides print are what the tool prints in the sc
   assert.deepEqual(shown(INTENT_GUIDE, 'intent review'), lines(intent.review));
   assert.deepEqual(shown(INTENT_GUIDE, 'intent drift'), lines(code.drift));
   assert.equal(code.report, 'Kept intent/.reports/kept/2026-11-16-a3f9.md: 6 Checks, each with a result. A kept report is final.\n');
+  assert.equal(fs.readFileSync(path.join(code.cwd, 'intent/.reports/2026-11-16-a3f9.md'), 'utf8'), code.filled);
+  const kept = JSON.parse(code.kept.split('\n')[1]);
+  assert.equal(kept.codeMoved, false);
+  assert.deepEqual(kept.changedChecks, []);
+  assert.deepEqual(kept.basis.map((entry) => entry.id), kept.checks);
   // Each guide is exactly what the scenario's writer would write: node tests/captures/scenario.mjs --write
   const answers = printed(code, intent);
   for (const name of Object.keys(PRINTED)) assert.equal(pageWith(read(name), name, answers), read(name), `${name} holds the scenario's answers`);
@@ -73,6 +78,10 @@ test('the parts of records the pages show are lines of the reminders example, as
   for (const page of [INTENT_GUIDE, 'docs/explanation/how-intent-works.md']) {
     assert.ok(example('intent/behavior/snoozed-reminder-comes-back-once.md').includes(block(page, '### Check others-untouched').join('\n')), page);
   }
+  const rule = '- selects blueprint:only-scheduler-fires-reminders:no-second-sender for **/*.js';
+  assert.ok(example('intent/description/src/README.md').includes(block(INTENT_GUIDE, rule).join('\n')));
+  assert.deepEqual(block('docs/reference/files.md', '{"id":"behavior:snoozed-reminder-comes-back-once"}'),
+    example('intent/behavior/snoozed-reminder-comes-back-once.md').trimEnd().split('\n'));
 });
 
 /** A record file as a page shows one: without its Read against section. */

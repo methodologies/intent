@@ -1,33 +1,49 @@
 ---
 {"id":"description:server-mjs"}
 ---
-# The fixed local asset server: five routes and nothing else
+# The development server supplies five assets
 
-`server.mjs` serves the page, its three scripts and its stylesheet from `src/` on port 4380, and nothing else.
+`server.mjs` serves Pigment's page, three scripts and stylesheet.
+It listens on all interfaces at `0.0.0.0:4380`.
 
 ## How it works
 
-The request's pathname, with any query string ignored, is looked up in a fixed map: `/` gives `index.html`, and `/app.js`, `/model.js`, `/render.js` and `/style.css` give those files. Each is read from `src/` beside the module and sent with its content type, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Any other pathname gets 404; a mapped file that cannot be read gets 500. The server listens on all interfaces at port 4380 and logs one line once it listens. Port and startup errors are ordinary Node process failures. It uses only Node's HTTP and file system modules.
+Node parses the request URL. The server looks up the normalized
+pathname in a fixed map. A query string has no effect. The root
+serves `index.html`. The other paths are `/app.js`, `/model.js`,
+`/render.js` and `/style.css`.
+
+Each request reads the mapped file under `src/` beside the server module.
+A successful response sets the content type, `Cache-Control: no-store`
+and `X-Content-Type-Options: nosniff`. An unknown pathname returns
+404. A mapped file that cannot be read returns 500.
 
 ## Why it is shaped this way
 
-A fixed allowlist keeps the served surface easy to inspect: nothing in a request becomes a file path. Artwork stays in the browser, so the server needs no upload, listing, change API or authentication. It is a local server for one machine, not an internet deployment.
+The page needs only static assets. Drawing, storage and export take
+place in the browser. The server has no artwork store or upload route.
 
 ## What callers rely on
 
-- The page loads every file it needs from these five routes; a new file in `src/` is not served until it is added to the map.
-- Nothing is cached, so a reload always gets the current files.
+A file added to `src/` needs a map entry to be served. Reloading the
+page requests the files again. A startup or port error stops the Node
+process.
 
 ### Check fixed-routes
 
-**Claim.** Only the five mapped paths are served; any other path, traversal
-text included, gets 404 and never reads another file.
+**Claim.** Only the five mapped pathnames serve files. Every other
+normalized pathname returns 404.
 
-**Fails when.** A request for a path outside the map returns a file's content.
+**Fails when.** An unmapped pathname serves a file or a mapped route
+reads a different asset.
 
-**Evidence.** A test that requests each of the five mapped paths and several
-others, text that climbs out of the folder among them, and reads the status of
-each response.
+**Evidence.** Request all five assets and compare each response with
+its source. Check the same mapping with a query string. Request
+unmapped paths and verify 404. Classify each request by the pathname
+that Node hands to the map.
+
+**Limits.** These requests cover a running server with all assets
+present. They leave startup failures and missing assets open.
 
 **Applied by.** test
 
@@ -38,4 +54,4 @@ each response.
 ## Read against
 
 - server.mjs sha256:6f72c1ab7d7a8e08
-- blueprint:one-plain-document-model-owns sha256:f15697f14fb6fd3c
+- blueprint:one-plain-document-model-owns sha256:32b08525d16988e7

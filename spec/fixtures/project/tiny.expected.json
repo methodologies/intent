@@ -549,7 +549,11 @@
           "reasons": [
             "placed at src/scheduler/queue.js"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "description:src.scheduler.queue-js:take-marks-nothing",
+            "description:src.scheduler.queue-js:committed-before-resolve"
+          ]
         },
         {
           "id": "blueprint:one-stored-queue-holds-every",
@@ -560,7 +564,11 @@
             "description:src.scheduler.queue-js follows it",
             "holds this project's own Check on discipline:js-async.await-every-promise"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
+          ]
         },
         {
           "id": "behavior:reminder-fires-time-once-even",
@@ -571,7 +579,11 @@
             "description:src.scheduler.queue-js serves it",
             "blueprint:one-stored-queue-holds-every serves it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "behavior:reminder-fires-time-once-even:fires-once",
+            "behavior:reminder-fires-time-once-even:on-time"
+          ]
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -585,7 +597,11 @@
             "bounds behavior:snooze-delays-reminder-ten",
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         },
         {
           "id": "description:src",
@@ -595,7 +611,8 @@
           "reasons": [
             "placed above src/scheduler/queue.js, at src/"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "discipline:js-async.await-every-promise",
@@ -606,7 +623,10 @@
             "blueprint:one-stored-queue-holds-every holds a Check on this practice",
             "Pack js-async applies to src/scheduler/queue.js (src/**/*.js)"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.await-every-promise:no-floating-promise"
+          ]
         },
         {
           "id": "behavior:snooze-delays-reminder-ten",
@@ -616,7 +636,8 @@
           "reasons": [
             "description:src serves it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "discipline:js-async.timers-within-range",
@@ -626,7 +647,10 @@
           "reasons": [
             "Pack js-async applies to src/scheduler/queue.js (src/**/*.js)"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.timers-within-range:long-delay-split"
+          ]
         }
       ],
       "checks": [
@@ -657,7 +681,8 @@
           "reasons": [
             "placed above src/notify, at src/"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "behavior:snooze-delays-reminder-ten",
@@ -667,7 +692,8 @@
           "reasons": [
             "description:src serves it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -678,7 +704,11 @@
             "bounds behavior:snooze-delays-reminder-ten",
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         },
         {
           "id": "discipline:js-async.await-every-promise",
@@ -688,7 +718,10 @@
           "reasons": [
             "Pack js-async applies to src/notify (src/**/*.js)"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.await-every-promise:no-floating-promise"
+          ]
         },
         {
           "id": "discipline:js-async.timers-within-range",
@@ -698,7 +731,10 @@
           "reasons": [
             "Pack js-async applies to src/notify (src/**/*.js)"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.timers-within-range:long-delay-split"
+          ]
         },
         {
           "id": "blueprint:one-stored-queue-holds-every",
@@ -708,7 +744,11 @@
           "reasons": [
             "holds this project's own Check on discipline:js-async.await-every-promise"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
+          ]
         }
       ],
       "checks": [
@@ -735,7 +775,8 @@
           "reasons": [
             "placed at tests/queue.test.js"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "description:src.scheduler.queue-js",
@@ -747,6 +788,10 @@
           ],
           "marked": [
             "description:src.scheduler.queue-js:take-marks-nothing"
+          ],
+          "selected": [
+            "description:src.scheduler.queue-js:take-marks-nothing",
+            "description:src.scheduler.queue-js:committed-before-resolve"
           ]
         },
         {
@@ -763,6 +808,10 @@
           ],
           "marked": [
             "assurance:reminder-app-accepted-never-lost:survives-kill"
+          ],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
           ]
         },
         {
@@ -773,7 +822,11 @@
           "reasons": [
             "description:src.scheduler.queue-js follows it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
+          ]
         },
         {
           "id": "behavior:reminder-fires-time-once-even",
@@ -784,7 +837,11 @@
             "description:src.scheduler.queue-js serves it",
             "blueprint:one-stored-queue-holds-every serves it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "behavior:reminder-fires-time-once-even:fires-once",
+            "behavior:reminder-fires-time-once-even:on-time"
+          ]
         },
         {
           "id": "discipline:js-async.await-every-promise",
@@ -794,7 +851,10 @@
           "reasons": [
             "blueprint:one-stored-queue-holds-every holds a Check on this practice"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.await-every-promise:no-floating-promise"
+          ]
         }
       ],
       "checks": [
@@ -824,7 +884,8 @@
           "reasons": [
             "placed above src/scheduler/new-file.js, at src/"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "behavior:snooze-delays-reminder-ten",
@@ -834,7 +895,8 @@
           "reasons": [
             "description:src serves it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -845,7 +907,11 @@
             "bounds behavior:snooze-delays-reminder-ten",
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         },
         {
           "id": "discipline:js-async.await-every-promise",
@@ -855,7 +921,10 @@
           "reasons": [
             "Pack js-async applies to src/scheduler/new-file.js (src/**/*.js)"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.await-every-promise:no-floating-promise"
+          ]
         },
         {
           "id": "discipline:js-async.timers-within-range",
@@ -865,7 +934,10 @@
           "reasons": [
             "Pack js-async applies to src/scheduler/new-file.js (src/**/*.js)"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.timers-within-range:long-delay-split"
+          ]
         },
         {
           "id": "blueprint:one-stored-queue-holds-every",
@@ -875,7 +947,11 @@
           "reasons": [
             "holds this project's own Check on discipline:js-async.await-every-promise"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
+          ]
         }
       ],
       "checks": [
@@ -902,7 +978,8 @@
           "reasons": [
             "named by its file intent/behavior/snooze.md"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "description:src",
@@ -912,7 +989,8 @@
           "reasons": [
             "serves behavior:snooze-delays-reminder-ten"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -923,7 +1001,11 @@
             "bounds behavior:snooze-delays-reminder-ten",
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         }
       ],
       "checks": [
@@ -946,7 +1028,11 @@
           "reasons": [
             "named"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "behavior:reminder-fires-time-once-even:fires-once",
+            "behavior:reminder-fires-time-once-even:on-time"
+          ]
         },
         {
           "id": "description:src.scheduler.queue-js",
@@ -956,7 +1042,11 @@
           "reasons": [
             "serves behavior:reminder-fires-time-once-even"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "description:src.scheduler.queue-js:take-marks-nothing",
+            "description:src.scheduler.queue-js:committed-before-resolve"
+          ]
         },
         {
           "id": "blueprint:one-stored-queue-holds-every",
@@ -966,7 +1056,11 @@
           "reasons": [
             "serves behavior:reminder-fires-time-once-even"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
+          ]
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -977,7 +1071,11 @@
             "bounds behavior:reminder-fires-time-once-even",
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         }
       ],
       "checks": [
@@ -1008,6 +1106,10 @@
           ],
           "marked": [
             "blueprint:one-stored-queue-holds-every:one-firer"
+          ],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
           ]
         },
         {
@@ -1018,7 +1120,11 @@
           "reasons": [
             "follows blueprint:one-stored-queue-holds-every"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "description:src.scheduler.queue-js:take-marks-nothing",
+            "description:src.scheduler.queue-js:committed-before-resolve"
+          ]
         },
         {
           "id": "behavior:reminder-fires-time-once-even",
@@ -1028,7 +1134,11 @@
           "reasons": [
             "blueprint:one-stored-queue-holds-every serves it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "behavior:reminder-fires-time-once-even:fires-once",
+            "behavior:reminder-fires-time-once-even:on-time"
+          ]
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -1040,7 +1150,11 @@
             "bounds behavior:reminder-fires-time-once-even",
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         },
         {
           "id": "discipline:js-async.await-every-promise",
@@ -1050,7 +1164,10 @@
           "reasons": [
             "blueprint:one-stored-queue-holds-every holds a Check on this practice"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.await-every-promise:no-floating-promise"
+          ]
         }
       ],
       "checks": [
@@ -1080,7 +1197,10 @@
           "reasons": [
             "named"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.await-every-promise:no-floating-promise"
+          ]
         },
         {
           "id": "blueprint:one-stored-queue-holds-every",
@@ -1090,7 +1210,11 @@
           "reasons": [
             "holds this project's own Check on discipline:js-async.await-every-promise"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
+          ]
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -1100,7 +1224,11 @@
           "reasons": [
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         }
       ],
       "checks": [
@@ -1126,7 +1254,8 @@
           "reasons": [
             "matched \"snooze\""
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "description:src",
@@ -1136,7 +1265,8 @@
           "reasons": [
             "serves behavior:snooze-delays-reminder-ten"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -1147,7 +1277,11 @@
             "bounds behavior:snooze-delays-reminder-ten",
             "bounds the whole product"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ]
         }
       ],
       "checks": [
@@ -1171,7 +1305,8 @@
           "reasons": [
             "matched \"killed\", \"storage\""
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "assurance:reminder-app-accepted-never-lost",
@@ -1189,6 +1324,10 @@
           "marked": [
             "assurance:reminder-app-accepted-never-lost:survives-kill",
             "assurance:reminder-app-accepted-never-lost:set-means-saved"
+          ],
+          "selected": [
+            "assurance:reminder-app-accepted-never-lost:survives-kill",
+            "assurance:reminder-app-accepted-never-lost:set-means-saved"
           ]
         },
         {
@@ -1202,6 +1341,10 @@
           ],
           "marked": [
             "description:src.scheduler.queue-js:take-marks-nothing"
+          ],
+          "selected": [
+            "description:src.scheduler.queue-js:take-marks-nothing",
+            "description:src.scheduler.queue-js:committed-before-resolve"
           ]
         },
         {
@@ -1213,7 +1356,11 @@
             "keeps assurance:reminder-app-accepted-never-lost",
             "description:src.scheduler.queue-js follows it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "blueprint:one-stored-queue-holds-every:one-firer",
+            "blueprint:one-stored-queue-holds-every:failure-leaves-unfired"
+          ]
         },
         {
           "id": "behavior:reminder-fires-time-once-even",
@@ -1225,7 +1372,11 @@
             "description:src.scheduler.queue-js serves it",
             "blueprint:one-stored-queue-holds-every serves it"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "behavior:reminder-fires-time-once-even:fires-once",
+            "behavior:reminder-fires-time-once-even:on-time"
+          ]
         },
         {
           "id": "behavior:snooze-delays-reminder-ten",
@@ -1235,7 +1386,8 @@
           "reasons": [
             "is bounded by assurance:reminder-app-accepted-never-lost"
           ],
-          "marked": []
+          "marked": [],
+          "selected": []
         },
         {
           "id": "discipline:js-async.await-every-promise",
@@ -1245,7 +1397,10 @@
           "reasons": [
             "blueprint:one-stored-queue-holds-every holds a Check on this practice"
           ],
-          "marked": []
+          "marked": [],
+          "selected": [
+            "discipline:js-async.await-every-promise:no-floating-promise"
+          ]
         }
       ],
       "checks": [

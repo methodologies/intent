@@ -1,54 +1,67 @@
 # Conformance fixtures
 
-These files check a reader of the contracts' rules for files
-([project.md](../project.md), [records.md](../records.md),
-[checks.md](../checks.md), [relations.md](../relations.md),
-[currency.md](../currency.md), [packs.md](../packs.md) and
-[reports.md](../reports.md)), and the walk, gaps and report rules of
-[relations.md](../relations.md), [currency.md](../currency.md) and
-[reports.md](../reports.md). Each input sits beside
-a JSON file holding what a conforming reader gets from it. The Library's tests
-and any independent reader are checked against the same files.
+Compare the Library and independent readers against the same inputs.
+Each fixture has a JSON file with the expected reading. The cases cover
+[project settings](../project.md), [records](../records.md),
+[Checks](../checks.md), [relations and selection](../relations.md),
+[stamps and gaps](../currency.md), [Packs](../packs.md) and
+[reports](../reports.md).
+
+A matching result establishes how a reader interpreted the files.
+The two [tests in `tiny`](project/tiny/tests/queue.test.js) have names
+and empty bodies.
+An `applies` line can be in force for either one, yet running it observes
+nothing about the queue. The [first kept form](forms/2026-11-15-0f1e.md)
+even gives the same observation about who sends a reminder for a Check
+about timer delays. Keeping that form tests the accounting rules. For
+examples of evidence that bears on the claim, see the
+[Check](../checks.md#check-block) and [result](../reports.md#results)
+examples.
 
 `.gitattributes` keeps every byte here as written, CR included, since the
 hashes depend on the bytes.
 
 ## How to compare
 
-- **Diagnostics** are compared by `code`, `severity`, `file` and `line`, as a
-  list in the order [project.md §diagnostics](../project.md#diagnostics) gives: by file in path order, then by line (none
-  first), then by code. Messages are not compared. `line` is `null` for a
-  diagnostic with no line, and a folder's `file` ends with `/`.
-- **The file of a diagnostic** is, for a fixture read on its own (`records/`),
-  the fixture's path under `spec/fixtures/`, such as
-  `records/invalid/check-text.md`; for `project-files/`,
-  `intent/intent.json`; for a Pack release, the path under the release
-  folder; for a project, the project path; for a form,
-  `intent/.reports/<name>.md`.
-- `standsFor`, on a `CHECK_FIELD_UNKNOWN`, is the field the unknown label was
-  matched to, or `null` when it was matched to none. It is fixture data that
-  shows the matching rule, not a member of a diagnostic.
-- **Hashes** are as the contracts define them: `meaningHash` and a Check's `hash`
-  are 16 hexadecimal characters; fingerprints are `sha256:` and 64.
-- **Records** give `id`, `layer`, `title`, `summary` (empty when there is
-  none), `meaningHash`, the `checks` that are read (with the line of each
-  heading, `claim`, `failsWhen`, `holdsWhen`, `evidence` and `limits`, each
-  empty when absent,
-  `appliedBy`, `null` when it states no valid way, and `hash`), the
-  `relations`, linked or not (with `verb`, `target`, `test` for `applies`, and
-  `line`; `bounds the whole product` has no `target`), `hasReadAgainst`,
-  whether the record has a Read against section, and the `readAgainst` lines
-  that were read. `record` is `null` for a file that is not a record.
+- Compare [diagnostics](../project.md#diagnostics) by `code`, `severity`,
+  `file` and `line`. Sort by file in path order, by line (missing first)
+  and by code. Use `null` for a missing line and append `/` to folder
+  names. Ignore message wording.
+- Use the paths in the table below. For `CHECK_FIELD_UNKNOWN`,
+  `standsFor` identifies the field that matched an unknown label.
+  It is `null` without a match. Only the fixture supplies this value.
+- Compare `meaningHash` and a Check's `hash` as 16 hexadecimal
+  characters. A fingerprint has `sha256:` and 64 hexadecimal characters.
+
+| Input | Diagnostic path |
+| --- | --- |
+| Standalone record | Relative to `spec/fixtures/`, for example `records/invalid/check-text.md` |
+| Project file | `intent/intent.json` |
+| Pack | Relative to the release folder |
+| Project | Project path |
+| Form | `intent/.reports/<name>.md` |
+
+For a file with no known record expect `record: null`. Otherwise compare
+`id`, `layer`, `title`, `summary` (empty when absent), `meaningHash`
+and the following values.
+
+- `checks` includes each Check read, its heading line, the text fields
+  `claim`, `failsWhen`, `holdsWhen`, `evidence` and `limits` (empty
+  when absent), `appliedBy` (`null` for no valid method) and `hash`.
+- `relations` includes linked and unlinked lines. Compare `verb`, `target`,
+  `line`, `test` for `applies` and `glob` for `selects`. The whole-product
+  line has no target.
+- `hasReadAgainst` records the section's presence. `readAgainst` holds
+  the stamp lines the reader accepted.
 
 ## records/
 
-One record file each, read on its own, outside any project. Only the rules
-that need no other file apply: the text, line forms, header, title and
-summary, sections, Check blocks, the Relations section's rule 1 and
-`RELATION_LAYER`, the Read against section, and `DISCIPLINE_READ_AGAINST`.
-Placement (`RECORD_FOLDER`, `DESCRIPTION_PLACE`, `APPLIES_FOLDER`), relation
-targets, `covers`, `applies` test names, `RELATION_REPEATED` and
-`RELATION_BOTH_SIDES` are checked in a project; `project/` checks them.
+Read each record in isolation. Apply the text, line, header, title,
+summary, section, Check and stamp rules, including
+`DISCIPLINE_READ_AGAINST`. For Relations apply rule 1 and
+`RELATION_LAYER`. Use [the project fixtures](#project) for placement,
+target resolution, test names, repeated relations and both sides of
+one relation.
 
 - `valid/`: files with no diagnostic.
   - `behavior.md`: a summary over two lines, prose sections, two Checks, one
@@ -134,9 +147,8 @@ fingerprint, a repeated name, invalid globs and an empty `applies`.
 
 ## project/
 
-Two projects, each a project root. They sit inside this repository, so a
-reader reads each from a copy outside any git working tree, and their code
-files are found by walking the code roots.
+Copy each project outside any Git working tree. Readers must discover
+its code files by walking the code roots.
 
 - `tiny/`: a small todo app whose intent has no diagnostic. It holds a
   whole-product Assurance, a Blueprint with a `practice` relation to an
@@ -147,7 +159,9 @@ files are found by walking the code roots.
   title or place. Three records are stamped against their sources as they are;
   the test Description's stamp names its test file with a hash that no longer
   matches, so its drift shows the file changed.
-- `broken/`: one project-level fault of each kind: an unexpected file in
+- `selection/`: a folder Description selects one Check of a Blueprint for
+  a matching path. The Blueprint supplies context. Its other Check stays out.
+- `broken/` exercises project-level errors, including an unexpected file in
   `intent/` and in a layer folder, a missing code root, a Pack that applies
   nowhere, an adoption with no copy, an edited copy, a copy folder nobody
   adopted, a Discipline whose ID names another Pack, a duplicate ID whose body
@@ -173,22 +187,31 @@ Each `.expected.json` gives:
 - `gaps`: the four lists of Gaps, by ID or path, with the code nobody explains
   both as files (`codeNobodyExplains`) and as Gaps lists it, with folders
   compacted (`codeNobodyExplainsListed`);
-- for `tiny`, `walks`: for each set of seeds (paths, IDs or words), the walk's
+- for `tiny` and `selection`, `walks`: for each set of seeds (paths, IDs or words), the walk's
   records in order, each with its tier (1 to 4), distance, whether it is late,
-  its reasons in order and its marked Checks, and the walk's Checks in order.
-  The last walk has no seed and finds nothing.
+  its reasons in order, its marked and selected Checks, and the walk's Checks
+  in order. Where `scoped` occurs it pairs each named Check with the reason a
+  folder selected it. The last walk of `tiny` has no seed and finds nothing.
 
 ## forms/
 
-Report forms for a change to `project/tiny` given as the path
-`src/scheduler/queue.js`, so no git repository is needed. Each file's name is
-its form's name, read as if it were `intent/.reports/<name>.md`. Each
-expectation gives the Checks the change brings now (`checksNow`), those
+Use the explicit path in each form with `project/tiny` outside Git. The path is `src/scheduler/queue.js` unless the entry below names
+another. Read each file as `intent/.reports/<name>.md`, with the file's
+name as the form's name. Each expectation gives the Checks the change brings now (`checksNow`), those
 `added` and `dropped` against the form, whether Report keeps it (`kept`),
-whether the code moved after the form was made (`codeMoved`), the results and
-handing-on items as read, and the diagnostics.
+whether the code moved after the form was made (`codeMoved`), which Checks
+changed basis (`changedChecks`), the results and handing-on items as read,
+and the diagnostics. The comparison is `null` when the header cannot be read
+or the set of IDs changed. An empty list means every basis matched.
 
-- `2026-11-15-0f1e.md`: filled by the rules; kept.
+- `2026-12-12-2a01.md` gives `README.md`. The earlier Claim for
+  `set-means-saved` survives in the report. The code and `survives-kill`
+  are unchanged. `changedChecks` names only the changed Check.
+- `2026-12-12-2a02.md` has an empty basis for ten Checks. It gives
+  `FORM_HEADER` on line 2.
+- `2026-12-13-3a01.md` ends the header at `checks`. Its answers are
+  complete. The missing `version` and `basis` give `FORM_HEADER` on line 2.
+- `2026-11-15-0f1e.md` meets the form rules and is kept.
 - `2026-11-15-b2c4.md`: one fault of each kind of the fill rules: a Result
   outside the rules, an Applied by that does not fit its Result, twice, a
   judgment with no judge, an Evidence of `-`, an Evidence line removed, a
@@ -212,6 +235,17 @@ handing-on items as read, and the diagnostics.
   kept.
 - `2026-11-16-3c4d.md`: three Checks that did not decide, each against one
   rule: applied by `nothing`, a judgment with no judge, and an Evidence of `-`.
+- [`2026-11-16-5e6f.md`](forms/2026-11-16-5e6f.md) uses `README.md` for the two
+  Checks that bear on the whole product. The second `## Checks` supplies the
+  other result and repeats the first Check with a conflicting result. Only
+  the repeat draws a diagnostic. The fenced headings have no effect. The
+  reader collects the items from both `## Handing on` sections in file order.
+- [`2026-11-16-7a8b.md`](forms/2026-11-16-7a8b.md) gives each of the same two
+  Checks its own `## Checks` section. Report keeps both results, `held` and
+  `did not decide`, and takes the two notes on unclear intent from separate
+  `## Handing on` sections in file order.
+- [`2026-11-16-8c9d.md`](forms/2026-11-16-8c9d.md) puts `base` before
+  `revision`. Both are null. Their order alone gives `FORM_HEADER` on
+  line 2, so the missing body produces no further diagnostics.
 
-`FILE_SYMLINK` has no fixture: a symbolic link does not survive every
-checkout.
+A checkout can lose symbolic links, so these fixtures omit `FILE_SYMLINK`.

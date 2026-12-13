@@ -14,7 +14,7 @@ const COMMANDS = {
   fetch: { options: { base: 'one', more: 'one' }, run: (cwd, a, o) => L.fetch({ cwd, args: a, base: o.base, more: o.more }) },
   search: { options: { more: 'one' }, min: 1, run: (cwd, a, o) => L.search({ cwd, words: a, more: o.more }) },
   read: { options: {}, min: 1, run: (cwd, a) => L.read({ cwd, ids: a }) },
-  checks: { options: { base: 'one', judge: 'one' }, run: (cwd, a, o) => L.checks({ cwd, paths: a, base: o.base, judge: o.judge }) },
+  checks: { options: { base: 'one', judge: 'one', list: 'flag' }, run: (cwd, a, o) => L.checks({ cwd, paths: a, base: o.base, judge: o.judge, list: o.list }) },
   report: { options: {}, max: 1, run: (cwd, a) => L.report({ cwd, form: a[0] }) },
   start: { options: { 'code-root': 'many' }, max: 0, run: (cwd, a, o) => L.start({ cwd, codeRoot: o['code-root'] ?? [] }) },
   create: { options: {}, min: 1, run: (cwd, a) => (a[0] === 'description'

@@ -1,82 +1,108 @@
 ---
 {"id":"description:src.index-html"}
 ---
-# The page and its layout: every control in a fixed place, stacking at narrow widths
+# The drawing tools and inspector adapt to the width of the page
 
-`index.html` is the studio's static page, and `style.css` lays it out from a wide screen down to a phone.
+`index.html` provides the page and its controls. `style.css` arranges
+them around the canvas on a wide screen and stacks them on a phone.
 
 ## How it works
 
-The page holds a header with the document name, the save status and the document actions; the tool rail with the help button; the options bar; the canvas with its zoom controls; the message bar; the inspector with color, layers and history; the hidden file input for Open project; and the help dialog listing the shortcuts and limits. The tool buttons, the palette and the layer rows are left empty here and filled by the browser code.
+The header holds the document name, save status and file actions.
+The page also provides the tool rail, options, canvas and zoom controls,
+messages, color and layer controls, history, a hidden file input and
+the help dialog. The browser code fills the tools, palette and layer rows.
 
-On a wide screen the tool rail, canvas and inspector sit side by side. Below 1150 pixels wide the panels narrow and the hints hide. At 760 pixels and below the panels stack: the tool rail becomes a row, the inspector moves under the canvas, and the page scrolls down but never sideways. Focused buttons, inputs and the canvas show a visible outline.
+At 1,150 pixels wide and below, the panels narrow and hints disappear.
+At 760 pixels and below, the rail becomes a row and the inspector
+moves below the canvas. The page scrolls vertically. The stylesheet
+gives focus an outline.
 
 ## Why it is shaped this way
 
-A static page with every control in place keeps the studio inspectable without running it. No remote fonts, images or styles are loaded, so the page works from the local server alone.
+The page provides a stable structure for the controls that the adapter
+creates. All fonts, images and styles are local or supplied by the browser.
 
 ## What callers rely on
 
-- The browser code finds every control by its ID here: an ID changed in one file and not the other stops the page at load.
-- The sliders are named Size, Opacity and Layer opacity, whatever their value; tests and assistive technology find controls by these names.
+- The adapter looks up controls by ID. Changing an ID can leave a
+  handler without its control.
+- Size, Opacity and Layer opacity keep their accessible names as
+  their values change.
 
 ### Check narrow-no-overflow
 
-**Claim.** At 390 by 844 the page does not scroll sideways, before or after
-editing, and tools, layer controls and help stay reachable.
+**Claim.** At 390 × 844 the page has no horizontal scroll before
+or after editing. Tools, layer controls and help stay reachable.
 
-**Fails when.** The page is wider than the viewport, or a control is clipped
-below a fixed panel where it cannot be reached.
+**Fails when.** The page exceeds the viewport width or a fixed panel
+hides a control the artist cannot scroll into view.
 
-**Evidence.** A browser test that sets the window to 390 by 844, reads the
-page's scroll width before and after a stroke and a round of the layer
-controls, and opens and closes the help.
+**Evidence.** Start at 390 × 844 and compare the page's scroll width
+with 390. Paint a stroke. Add, rename, hide, show, move and delete
+a layer, then undo the deletion. Compare the width again. Open and
+close help.
+
+**Limits.** A page can fit the viewport and still have unreadable
+labels. Inspect the views separately.
 
 **Applied by.** test
 
 ### Check sliders-named
 
-**Claim.** The Size, Opacity and Layer opacity sliders keep exactly those
-accessible names whatever their value, and each can be changed from the
+**Claim.** The Size, Opacity and Layer opacity sliders keep exactly
+those accessible names as their values change. Each responds to the
 keyboard.
 
-**Fails when.** A slider's accessible name includes its changing value, or a
-slider cannot be reached or changed from the keyboard.
+**Fails when.** A value becomes part of a name or the keyboard cannot
+reach or change a slider.
 
-**Evidence.** A browser test that finds each of the three sliders by its role
-and exact name, changes Size and Opacity with an arrow key and Layer opacity
-with Home, and reads each value.
+**Evidence.** Find the three sliders by role and exact name. Focus
+each. Press Right on Size, Left on Opacity and Home on Layer opacity.
+Read the values, commit the layer change and verify it in the saved
+document. Resolve the changed controls by name again.
+
+**Limits.** Reading the browser's accessible names leaves the
+experience with a screen reader open.
 
 **Applied by.** test
 
 ### Check sliders-work-narrow
 
-**Claim.** At 390 by 844 the Size, Opacity and Layer opacity sliders can each
-be reached and changed from the keyboard, and keep their accessible names.
+**Claim.** At 390 × 844 all three sliders stay reachable by keyboard,
+respond to key presses and retain their accessible names.
 
-**Fails when.** At the narrow width a slider is hidden, clipped or cannot be
-focused, does not change from the keyboard, or changes its accessible name.
+**Fails when.** A slider is hidden, clipped, unreachable, unchanged
+after a valid key press or renamed when its value changes.
 
-**Evidence.** A test at 390 by 844 that reaches each of the three sliders,
-changes it from the keyboard, and reads its value and its accessible name.
+**Evidence.** At 390 × 844 reach Size, Opacity and Layer opacity.
+Change each with the keyboard and compare its value and accessible
+name before and after.
+
+**Limits.** The narrow test changes Layer opacity alone. It
+leaves the other two for a separate examination.
 
 **Applied by.** test
 
 ### Check controls-readable
 
-**Claim.** At 1440 by 1000 and 390 by 844, labels are readable, focus is
-visible, contrast is adequate and nothing is clipped, in the initial and the
-edited views.
+**Claim.** At 1440 × 1000 and 390 × 844 the initial and edited views
+have legible labels, visible focus and adequate contrast. No control
+is clipped.
 
-**Holds when.** Someone other than the change's author inspected screenshots
-at both sizes. This is not a human usability study, an accessibility audit, or
-a check on physical touch or assistive devices.
+**Holds when.** A reader other than the change's author can read
+the labels, distinguish controls and locate focus in each view.
 
-**Fails when.** Screenshots show unreadable or clipped labels, an invisible
-focus, or low contrast.
+**Fails when.** Text or a control is cut off, focus is invisible
+or low contrast makes a label hard to read.
 
-**Evidence.** Screenshots of the page at 1440 by 1000 and at 390 by 844, read
-for each fault the Check names.
+**Evidence.** Compare initial and edited screenshots at both sizes.
+Move focus through the controls and inspect the focused states.
+If the screenshots omit a state, examine it in the browser or leave
+that part undecided.
+
+**Limits.** This judgment covers the views examined. It leaves
+physical touch, assistive devices and a full accessibility audit open.
 
 **Applied by.** judgment
 
@@ -89,4 +115,4 @@ for each fault the Check names.
 
 - src/index.html sha256:055504d7af3d56c5
 - src/style.css sha256:da94722db397ac3e
-- behavior:every-visible-control-works sha256:fa38bdcc6112a6a7
+- behavior:every-visible-control-works sha256:546945a375a136c8

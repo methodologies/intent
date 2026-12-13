@@ -1,16 +1,21 @@
 ---
 {"id":"description:tests.scheduler.restart-test-js"}
 ---
-# Tests of what the scheduler fires across a restart
+# Testing delivery across three starts
 
-The tests of a reminder that falls due while the app is closed, and of one
-that falls due while it runs.
+`restart.test.js` counts late sends for two overdue reminders, checks
+that a future reminder stays silent and tests an on-time tick separately.
 
 ## How it works
 
-A restart is a second `openApp` on the same store file. The restart test sets
-two reminders, lets the time of one pass, starts the app three times, and
-counts each reminder's notifications on each start.
+Two reminders come due while the app is closed. A third is still ahead.
+The test checks for silence before closure, then opens the same store in
+three successive child processes. Each returns its sends, including IDs,
+times and late marks. Only the first should send the two overdue reminders.
+Starting fresh removes any list of sent IDs held only in memory.
+
+The other test calls `tick` at the due time while the app is running.
+It expects one send for that ID with `late: false`.
 
 ## What callers rely on
 
@@ -23,5 +28,5 @@ counts each reminder's notifications on each start.
 
 ## Read against
 
-- tests/scheduler/restart.test.js sha256:fe61f67c64f4b940
-- behavior:reminder-fires-time-once-even:fires-once-after-restart sha256:b79b110c6ee9b78b
+- tests/scheduler/restart.test.js sha256:8fd2fd50c3a6b57d
+- behavior:reminder-fires-time-once-even:fires-once-after-restart sha256:687ab19e89451e0e

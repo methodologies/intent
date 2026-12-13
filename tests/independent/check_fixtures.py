@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Run reader.py over every fixture in spec/fixtures/ and compare what it prints
-with the fixture's expectation. Python 3 standard library only.
+"""Compare the Python reader's output with the expectations in spec/fixtures/.
 
-Objects are compared as subsets (every member the expectation gives must be
-there and equal; members only the reader prints are ignored) and lists exactly.
-Only what the format rules define is compared: the members that come from
-the operations alone are left out by name below. Projects are read from a copy
-outside any git working tree, as spec/fixtures/README.md says.
+Require every listed object member and compare arrays in full. Ignore
+extra object members and skip the fields below that only the operations
+supply. Read copies of project fixtures outside Git working trees.
 
     check_fixtures.py [-v]     exit status 1 when any fixture differs
 """
@@ -26,9 +23,9 @@ READER = os.path.join(HERE, 'reader.py')
 # Members of expectations that the operations define, or that are fixture metadata.
 NOT_FORMAT = {
     'project': {'gaps', 'walks'},
-    'form': {'checksNow', 'added', 'dropped', 'kept', 'project'},
+    'form': {'checksNow', 'added', 'dropped', 'kept', 'changedChecks', 'project'},
 }
-NOT_FORMAT_CODES = {'FORM_CHECKS_CHANGED'}  # FORMAT:1037-1039: reported by Report
+NOT_FORMAT_CODES = {'FORM_CHECKS_CHANGED'}  # Report compares the form with the change (reports.md#report).
 
 
 def run(args, cwd):

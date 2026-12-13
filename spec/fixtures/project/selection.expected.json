@@ -1,0 +1,161 @@
+{
+  "codeFiles": ["src/create.js"],
+  "records": [
+    {
+      "id": "blueprint:scheduler",
+      "layer": "blueprint",
+      "title": "The scheduler owns delivery",
+      "summary": "Only the scheduler sends reminders. It takes them from a durable queue.",
+      "meaningHash": "144b78ecd0b48200",
+      "checks": [
+        {
+          "id": "blueprint:scheduler:durable",
+          "line": 13,
+          "claim": "The writer confirms a reminder only after the queue commits.",
+          "failsWhen": "A failed commit leaves the writer reporting success.",
+          "holdsWhen": "",
+          "evidence": "",
+          "limits": "",
+          "appliedBy": "test",
+          "hash": "343440457b88cef3"
+        },
+        {
+          "id": "blueprint:scheduler:only-sender",
+          "line": 19,
+          "claim": "Only the scheduler calls the notifier to send a reminder.",
+          "failsWhen": "A new writer sends directly as well as queuing a reminder.",
+          "holdsWhen": "",
+          "evidence": "",
+          "limits": "",
+          "appliedBy": "judgment",
+          "hash": "9800c29eafa0f15b"
+        }
+      ],
+      "relations": [],
+      "hasReadAgainst": false,
+      "readAgainst": [],
+      "file": "intent/blueprint/scheduler.md",
+      "wholeProduct": false,
+      "sources": [],
+      "drift": "nothing"
+    },
+    {
+      "id": "description:src",
+      "layer": "description",
+      "title": "Reminder writers",
+      "summary": "Writers enqueue reminders here. Adding a writer could introduce a second sender.",
+      "meaningHash": "953e757eabab00a6",
+      "checks": [],
+      "relations": [
+        {
+          "verb": "selects",
+          "target": "blueprint:scheduler:only-sender",
+          "glob": "**/*.js",
+          "line": 10
+        },
+        {
+          "verb": "selects",
+          "target": "blueprint:scheduler:only-sender",
+          "glob": "new/*.js",
+          "line": 11
+        }
+      ],
+      "hasReadAgainst": false,
+      "readAgainst": [],
+      "file": "intent/description/src/README.md",
+      "place": "src",
+      "folder": true,
+      "wholeProduct": false,
+      "sources": ["blueprint:scheduler:only-sender"],
+      "drift": "never"
+    }
+  ],
+  "appliesInForce": [],
+  "edges": [
+    {
+      "from": "description:src",
+      "to": "blueprint:scheduler",
+      "verb": "selects",
+      "check": "blueprint:scheduler:only-sender",
+      "glob": "**/*.js",
+      "line": 10,
+      "writer": "description:src"
+    },
+    {
+      "from": "description:src",
+      "to": "blueprint:scheduler",
+      "verb": "selects",
+      "check": "blueprint:scheduler:only-sender",
+      "glob": "new/*.js",
+      "line": 11,
+      "writer": "description:src"
+    }
+  ],
+  "diagnostics": [],
+  "gaps": {
+    "codeNobodyExplains": ["src/create.js"],
+    "codeNobodyExplainsListed": ["src/create.js"],
+    "recordsWithNoCheck": [],
+    "checksNothingApplies": [
+      {
+        "id": "blueprint:scheduler:durable",
+        "why": "test, but no test Description applies it"
+      }
+    ],
+    "descriptionsThatRelateToNothing": []
+  },
+  "walks": [
+    {
+      "seeds": { "paths": ["src/new/send.js"] },
+      "records": [
+        {
+          "id": "blueprint:scheduler",
+          "tier": 2,
+          "distance": 1,
+          "late": false,
+          "reasons": [
+            "description:src selects blueprint:scheduler:only-sender for **/*.js (matches src/new/send.js)",
+            "description:src selects blueprint:scheduler:only-sender for new/*.js (matches src/new/send.js)"
+          ],
+          "marked": [],
+          "selected": ["blueprint:scheduler:only-sender"],
+          "scoped": [
+            {
+              "check": "blueprint:scheduler:only-sender",
+              "reason": "description:src selects blueprint:scheduler:only-sender for **/*.js (matches src/new/send.js)"
+            },
+            {
+              "check": "blueprint:scheduler:only-sender",
+              "reason": "description:src selects blueprint:scheduler:only-sender for new/*.js (matches src/new/send.js)"
+            }
+          ]
+        },
+        {
+          "id": "description:src",
+          "tier": 3,
+          "distance": 2,
+          "late": false,
+          "reasons": ["placed above src/new/send.js, at src/"],
+          "marked": [],
+          "selected": []
+        }
+      ],
+      "checks": ["blueprint:scheduler:only-sender"]
+    },
+    {
+      "seeds": { "paths": ["src/new/notes.txt"] },
+      "records": [
+        {
+          "id": "description:src",
+          "tier": 3,
+          "distance": 2,
+          "late": false,
+          "reasons": ["placed above src/new/notes.txt, at src/"],
+          "marked": [],
+          "selected": []
+        }
+      ],
+      "checks": []
+    }
+  ]
+}

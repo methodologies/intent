@@ -49,16 +49,16 @@ export function codeWork() {
   // The form is filled here by this script, as an agent would fill it: no agent ran, and its judges are part of the script.
   const answers = {
     'behavior:snoozed-reminder-comes-back-once:once-after-ten-minutes': ['held', 'tests/reminders/snooze.test.js "comes back once"',
-      '8 tests passed. With the replacement in snooze.js taken out on purpose, this test failed with no second notification. With it back, it passes.', '-'],
+      'After the 09:00 alert and a tap at 09:02, no return by 09:11:59.999. One return at 09:12 and none in the following hour. A nine-minute delay made the early observation fail.', '-'],
     'behavior:snoozed-reminder-comes-back-once:others-untouched': ['held', 'tests/reminders/snooze.test.js "leaves other reminders alone"',
-      '8 tests passed. With snooze made to reschedule every reminder, this test failed. With the change as it is, it passes.', '-'],
+      'The two other entries stayed unchanged. The one already sent stayed silent. The waiting one fired once at its original 09:30.', '-'],
     'blueprint:only-scheduler-fires-reminders:no-second-sender': ['did not decide', 'judgment',
-      'The diff adds no call to send or to markFired. The Check asks for every such call in the code as the change leaves it, and the judge was shown the diff alone.',
+      'The edited lines add no send. I saw only the diff and could not trace the existing send through its callers to a due queue entry.',
       'a second model, given the Check, the Blueprint and the diff'],
-    'assurance:no-reminder-shown-set-ever-lost:kept-through-crash': ['held', 'tests/store/crash.test.js "kept after a crash"', '8 tests passed.', '-'],
+    'assurance:no-reminder-shown-set-ever-lost:kept-through-crash': ['held', 'tests/store/crash.test.js "kept after a crash"', 'The child confirmed call-anna and was killed immediately. Opening the same store after the due time produced a send for call-anna.', '-'],
     'discipline:js-async.errors-never-swallowed:store-errors-surface': ['held', 'judgment',
-      'The diff adds one throw and no call to the store, so no new failure of the store is caught or dropped.', 'a second model, given the Check, the Discipline and the diff'],
-    'behavior:reminder-fires-time-once-even:fires-once-after-restart': ['held', 'tests/scheduler/restart.test.js "fires once after restart"', '8 tests passed.', '-'],
+      'The new time guard throws before reaching the queue. The badge reads pending entries without catching a store failure. Neither change drops an error.', 'a second model, given the Check, the Discipline and the diff'],
+    'behavior:reminder-fires-time-once-even:fires-once-after-restart': ['held', 'tests/scheduler/restart.test.js "fires once after restart"', 'Both overdue IDs sent once, marked late, on the first start. Neither repeated on the next two starts. The future ID stayed silent.', '-'],
   };
   let id = null;
   const filled = blank.split('\n').map((line) => {
@@ -68,15 +68,15 @@ export function codeWork() {
     if (id === null || at < 0) return line;
     if (!answers[id]) throw new Error(`The scenario has no answer for ${id}: the example's Checks changed.`);
     return `${line} ${answers[id][at]}`;
-  }).join('\n').replace('### Tests that apply Checks\n\nOne line per test you found that applies a Check not named under it: - <check id>, <test file> "<test name>". Or: - none\n\n- \n',
-    '### Tests that apply Checks\n\nOne line per test you found that applies a Check not named under it: - <check id>, <test file> "<test name>". Or: - none\n\n'
+  }).join('\n').replace('### Tests that apply Checks\n\nFor each newly discovered test that decides a whole Check, write - <check id>, <test file> "<test name>". If there are none, write - none\n\n- \n',
+    '### Tests that apply Checks\n\nFor each newly discovered test that decides a whole Check, write - <check id>, <test file> "<test name>". If there are none, write - none\n\n'
     + '- behavior:snoozed-reminder-comes-back-once:others-untouched, tests/reminders/snooze.test.js "leaves other reminders alone"\n')
     .replace(/\n- \n$/, '\n- behavior:snoozed-reminder-comes-back-once says nothing about a snooze taken while the phone is offline.\n- src/reminders/badge.js: nothing explains it.\n');
   fs.writeFileSync(form, filled);
   const report = I.report({ cwd, form: name, now: NOW }).text;
   const kept = fs.readFileSync(path.join(cwd, 'intent/.reports/kept', `${name}.md`), 'utf8');
   // Later, an agent working on intent tightens one Check. Drift then shows two records with a change under them.
-  edit(path.join(cwd, 'intent/behavior/snoozed-reminder-comes-back-once.md'), (text) => text.replace('and ten minutes five seconds after the snooze', 'and ten minutes two seconds after the snooze'));
+  edit(path.join(cwd, 'intent/behavior/snoozed-reminder-comes-back-once.md'), (text) => text.replace('Keep observing for an hour after the return', 'Keep observing for two hours after the return'));
   const drift = I.drift({ cwd }).text;
   return { cwd, fetch, checks, blank, filled, report, kept, drift };
 }
@@ -91,7 +91,7 @@ export function intentWork() {
   const blueprint = path.join(cwd, 'intent/blueprint/only-scheduler-fires-reminders.md');
   const now = { behavior: fs.readFileSync(behavior, 'utf8'), blueprint: fs.readFileSync(blueprint, 'utf8') };
   fs.rmSync(behavior);
-  edit(blueprint, (text) => text.replace('A snooze replaces a queue entry; it never sends.\n', '').replace('- serves behavior:snoozed-reminder-comes-back-once\n', '')
+  edit(blueprint, (text) => text.replace('Snooze replaces the queue entry and leaves delivery to the scheduler.\n', '').replace('- serves behavior:snoozed-reminder-comes-back-once\n', '')
     .replace(/- behavior:snoozed-reminder-comes-back-once sha256:[0-9a-f]{16}\n/, ''));
   git(cwd, 'init', '-q', '-b', 'main');
   git(cwd, 'add', '-A');

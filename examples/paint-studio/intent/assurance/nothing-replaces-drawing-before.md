@@ -1,53 +1,60 @@
 ---
 {"id":"assurance:nothing-replaces-drawing-before"}
 ---
-# Nothing replaces the drawing before it is validated
+# Validate the whole project before replacing the drawing
 
-A project, from a file or from the browser's saved copy, replaces the current document only after it passes validation whole.
+A project must pass validation before the studio allocates a canvas
+for it or replaces any part of the current document. A refusal leaves
+the drawing and its undo history intact.
 
 ## Holds under
 
-- opening a project file of any content and any size, including one that is not JSON, one of another version, and one whose dimensions would need an enormous canvas;
-- restoring the autosaved copy at start;
-- New and Try an example, which replace the document through the same validation.
-
-A partly imported project, and a canvas allocated for a project before it was validated, are breaches.
+- Open project can receive any file, including malformed JSON, an
+  unsupported format or dimensions far larger than the canvas.
+- Startup can find an invalid copy in browser storage.
+- New and Try an example must pass the same validation.
 
 ## Limits
 
-- Validation covers the version, the dimensions, the document name, the layer count, each layer's ID, name, visibility and opacity, the selected layer, each mark's tool, color, size, opacity and points, and the capacity limits. It promises no defense against code that replaces the studio's own scripts.
-- It promises that an invalid project replaces nothing, not that every file that looks like a project can be opened.
+Validation covers the format version, dimensions, document name and
+selected layer. It checks the number of layers and each layer's ID,
+name, visibility and opacity. It checks each mark's tool, color,
+size, opacity and points, plus the document's capacity limits.
+
+An invalid project must leave the previous drawing alone. A file can
+look like a project and still be invalid. This promise assumes the
+studio runs its own scripts.
 
 ### Check invalid-import-rejected
 
-**Claim.** Malformed JSON, an unsupported version, oversized input and invalid
-model fields are each refused before anything replaces the current document,
-which stays exactly as it was.
+**Claim.** The studio refuses malformed JSON, unsupported versions,
+oversized input and invalid model fields without replacing any part
+of the current document.
 
-**Fails when.** An invalid project replaces or partly changes the current
-document.
+**Fails when.** An invalid project passes or a refusal changes the drawing.
 
-**Evidence.** A model test that gives the model fifteen invalid documents, one
-field wrong in each, and after each reads that replacing threw and that the
-document equals the original; it also parses malformed JSON and text over the
-size limit, and reads that each throws.
+**Evidence.** Give the model 15 invalid documents, each with one fault.
+After each refused replacement compare the whole drawing and both
+history branches with their earlier copies. Try malformed JSON.
+Pad a valid project with spaces to exactly 2 MiB of UTF-8 and parse
+it. Add one space and look for the size error.
 
-**Limits.** Says nothing of whether the size is tested before parsing: the
-oversized text is a run of spaces, which the JSON parser refuses anyway.
+**Limits.** A size error alone cannot show whether the parser measured
+the input before parsing it. Inspect the order separately.
 
 **Applied by.** test
 
 ### Check refusal-keeps-history
 
-**Claim.** A refused project leaves the undo history as it was: every edit
-made before it can still be undone and redone.
+**Claim.** A refused project preserves all available undo and redo steps.
 
-**Fails when.** After a refused project, Undo is unavailable or undoes
-something other than the last edit made before it, for example because the
-refusal started a new studio with an empty history.
+**Fails when.** The refusal clears history, adds a step or changes the
+edit that Undo or Redo restores.
 
-**Evidence.** A test that makes edits, opens a refused project, and then
-undoes and redoes each of the earlier edits.
+**Evidence.** Make several distinct edits, undo one and try opening an
+invalid file. Compare every remaining step in each direction with
+the sequence from before the attempt. Start with a pending Redo
+as well as a pending Undo.
 
 **Applied by.** test
 
@@ -59,6 +66,6 @@ undoes and redoes each of the earlier edits.
 
 ## Read against
 
-- behavior:downloaded-project-opens-again sha256:4703f891e0424031
-- behavior:last-saved-drawing-comes-back sha256:e63b4f6519dc4dfb
-- behavior:new-open-clear-never-lose sha256:60b313b7eb576be8
+- behavior:downloaded-project-opens-again sha256:1b62862318a3e9d3
+- behavior:last-saved-drawing-comes-back sha256:1c86bece8fdf236a
+- behavior:new-open-clear-never-lose sha256:303a90cb2a0951f6

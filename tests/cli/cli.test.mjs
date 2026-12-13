@@ -4,15 +4,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runCommand } from '../../apps/cli/src/run.mjs';
-import { intent, tempDir, copyFixture, repo, write, readText } from '../support.mjs';
+import { keptReports } from '../../library/src/index.mjs';
+import { intent, tempDir, copyFixture, repo, write, readText, FIXTURES } from '../support.mjs';
 
-const BANNER = `Intent holds this project's intent and the Checks derived from it.
+const BANNER = `Intent helps you understand and shape the software you build with coding agents.
 While writing code:
-  before   intent fetch <words from your task> <paths you expect to touch>
-  after    intent checks          apply each Check, then fill the form it names
+  before   intent fetch <task words> <paths you expect to change>
+  inspect  intent checks --list    see which Checks apply without writing a form
+  after    intent checks           apply each Check and fill in the new form
            intent report <form>
   how      intent guide using
-Everything else: intent --help
+All commands: intent --help
 `;
 
 test('intent alone prints the code-work flow, and says when no project is found', () => {
@@ -26,7 +28,7 @@ test('intent alone prints the code-work flow, and says when no project is found'
 test('intent --help opens with the code-work flow, lists every command, grouped, and each command takes --help anywhere', async () => {
   const all = intent(tempDir(), '--help');
   assert.equal(all.code, 0);
-  const flow = BANNER.split('\n').slice(1, 6).join('\n');
+  const flow = BANNER.split('\n').slice(1, 7).join('\n');
   assert.ok(all.out.startsWith(`Usage: intent <command> [ARGUMENT]... [OPTION]...\n\n${flow}\n\n`), all.out);
   const groups = all.out.split('\n').filter((l) => l.endsWith(':') && !l.startsWith(' '));
   assert.deepEqual(groups, ['While writing code:', 'Reading, for both kinds of work:', 'Code work:', 'Intent work:', 'The servers:']);
@@ -35,9 +37,11 @@ test('intent --help opens with the code-work flow, lists every command, grouped,
     const h = await runCommand([name, 'x', '--help'], { cwd: tempDir() });
     assert.equal(h.exitCode, 0, name);
     assert.match(h.text, new RegExp(`^Usage: intent ${name}`), name);
-    assert.match(h.text, /\nExit codes: 0 /, name);
+    assert.match(h.text, /\nExit codes\n  0  Completed\.\n/, name);
+    assert.equal(/\n  1  /.test(h.text), ['report', 'validate', 'follow'].includes(name), name);
+    assert.match(h.text, /\n  3  Program error\. Read standard error for details\.\n$/, name);
   }
-  assert.ok(all.out.endsWith('Every command takes --help. Working on intent: intent guide.\n'));
+  assert.ok(all.out.endsWith('Run intent <command> --help for details. To maintain records, run intent guide.\n'));
 });
 
 test('unknown commands and options, missing values, repeats and wrong counts are refused with ARGS and exit 2', async () => {
@@ -84,6 +88,34 @@ test('the text runCommand returns is exactly what the command prints', async () 
   }
 });
 
+test('reports lists both results and handoffs after an earlier report with an out-of-order header', () => {
+  const cwd = copyFixture('tiny'), form = '2026-11-16-7a8b', bad = '2026-11-16-0001';
+  const want = JSON.parse(readText(FIXTURES, `forms/${form}.expected.json`));
+  write(cwd, { [`intent/.reports/${form}.md`]: readText(FIXTURES, `forms/${form}.md`) });
+  assert.equal(intent(cwd, 'report', form).code, 0);
+  // Put a damaged report first in file order. Only the order of the final two fields is wrong.
+  const lines = readText(cwd, `intent/.reports/kept/${form}.md`).replaceAll(form, bad).split('\n');
+  const { codeMoved, changedChecks, ...header } = JSON.parse(lines[1]);
+  lines[1] = JSON.stringify({ ...header, changedChecks, codeMoved });
+  const file = `intent/.reports/kept/${bad}.md`, why = `${file}: its header cannot be read`;
+  write(cwd, { [file]: lines.join('\n') });
+  const data = keptReports(cwd);
+  assert.deepEqual([data.kept.map(k => k.name), data.unreadable, data.forms], [[form], [why], 0]);
+  const { blocks, handingOn } = data.kept[0].body;
+  assert.deepEqual(blocks.map(({ check, result }) => ({ check, result })), want.results);
+  assert.deepEqual(handingOn, want.handingOn);
+  const { code, out, err } = intent(cwd, 'reports');
+  assert.deepEqual([code, err], [0, '']);
+  assert.ok(out.startsWith(`1 kept report matches.\n\nReport ${form}, kept `));
+  const listed = [...out.matchAll(/^  (\S+)\n    original claim: (.*)\n    result: (.+)$/gm)];
+  const claims = new Map(header.basis.map(({ id, claim }) => [id, claim]));
+  assert.deepEqual(listed.map(([, check, claim, result]) => ({ check, claim, result })),
+    want.results.map(r => ({ ...r, claim: claims.get(r.check) })));
+  const handoff = Object.entries(want.handingOn).flatMap(([title, items]) => [`  ${title}:`, ...items.map(x => `    ${x}`)]);
+  assert.ok(out.includes('\n' + handoff.join('\n') + '\n\n'));
+  assert.ok(out.endsWith(`\nCould not read:\n  ${why}\n`));
+});
+
 test('intent mcp refuses a DIR that is not a folder', async () => {
   const cwd = tempDir();
   assert.equal((await runCommand(['mcp', 'missing'], { cwd })).exitCode, 2);
@@ -100,44 +132,60 @@ test('commands run in a repository read their project from any folder inside it'
 test('each command\'s help gives its exits, naming where the change starts only for the commands that read a change, and --base as ignored with arguments', async () => {
   const cwd = tempDir();
   const help = async (name) => (await runCommand([name, '--help'], { cwd })).text;
-  for (const name of ['fetch', 'checks', 'review', 'report']) assert.match(await help(name), /\nExit codes: .*no way to tell where the change starts/, name);
+  for (const name of ['fetch', 'checks', 'review', 'report']) assert.match(await help(name), /\n  2  .*an unknown base or an unreadable change/, name);
   for (const name of ['search', 'read', 'start', 'create', 'validate', 'gaps', 'drift', 'stamp', 'follow', 'reports', 'adopt', 'guide']) {
-    assert.doesNotMatch(await help(name), /where the change starts/, name);
+    assert.doesNotMatch(await help(name), /an unknown base or an unreadable change/, name);
   }
-  assert.match(await help('fetch'), /\n--base REV: where the change starts, only with no ARG, and otherwise ignored\.\n/);
-  assert.match(await help('checks'), /\n--base REV: where the change starts, only with no PATH, and otherwise ignored\.\n/);
+  assert.match(await help('fetch'), /\n--base REV: compare against REV\. Ignored when you supply an ARG\.\n/);
+  assert.match(await help('checks'), /\n--base REV: compare against REV\. Ignored when you supply a PATH\.\n/);
 });
 
 test('each command\'s exit line names only what that command refuses: no intent/ only where a project is needed, and its own refusals', async () => {
   const cwd = tempDir();
-  const exit = async (name) => (await runCommand([name, '--help'], { cwd })).text.trimEnd().split('\n').at(-1);
+  const exit = async (name) => (await runCommand([name, '--help'], { cwd })).text.split('\n').find(line => line.startsWith('  2  '));
   for (const name of ['fetch', 'search', 'read', 'checks', 'report', 'create', 'validate', 'review', 'gaps', 'drift', 'stamp', 'follow', 'reports', 'adopt']) {
-    assert.match(await exit(name), /; 2 refused: bad arguments(,| or) no intent\/ found[,.]/, name);
+    assert.match(await exit(name), /^  2  Refused for bad arguments(,| or) no intent\/ found[,.]/, name);
   }
   for (const name of ['start', 'guide']) assert.doesNotMatch(await exit(name), /intent\/ found/, name);
-  assert.equal(await exit('start'), 'Exit codes: 0 it did what was asked; 2 refused: bad arguments, intent/intent.json already in this folder, '
+  assert.equal(await exit('start'), '  2  Refused for bad arguments, intent/intent.json already in this folder, '
     + 'or a code root that is missing, outside this folder, in intent/ or not a project path.');
-  assert.equal(await exit('guide'), 'Exit codes: 0 it did what was asked; 2 refused: bad arguments or an unknown topic.');
-  assert.equal(await exit('adopt'), 'Exit codes: 0 it did what was asked; 2 refused: bad arguments, no intent/ found, a folder that is not a valid Pack release, '
-    + 'or a project file with errors adopting would rewrite.');
-  assert.match(await exit('checks'), /a --judge Check that is unknown or that the change does not bring/);
-  assert.match(await exit('follow'), /, or no git working tree that tracks the project\.$/);
+  assert.equal(await exit('guide'), '  2  Refused for bad arguments or an unknown topic.');
+  assert.equal(await exit('adopt'), '  2  Refused for bad arguments, no intent/ found, a folder that is not a valid Pack release, '
+    + 'or errors in the project file Adopt would rewrite.');
+  assert.match(await exit('checks'), /an unknown or unselected --judge Check/);
+  assert.match(await exit('follow'), /, or a project outside Git or a failed listing of moves\.$/);
   assert.match(await exit('fetch'), /a stale --more token/);
-  for (const name of ['read', 'validate', 'gaps', 'drift', 'reports']) assert.match(await exit(name), /2 refused: bad arguments or no intent\/ found\.$/, name);
+  for (const name of ['read', 'validate', 'gaps', 'drift', 'reports']) assert.match(await exit(name), /2  Refused for bad arguments or no intent\/ found\.$/, name);
   const start = (await runCommand(['start', '--help'], { cwd })).text;
   assert.match(start, /^Usage: intent start \[--code-root PATH\]\.\.\.\n/);
-  assert.match(start, /\n--code-root PATH: a file or folder holding code, repeatable; with none, the whole folder\.\n/);
+  assert.match(start, /\n--code-root PATH: repeat for each code file or folder\. Omit to include the whole project\.\n/);
 });
 
 test('checks given paths and --base says in its opening that --base was ignored', async () => {
   const cwd = copyFixture('tiny');
   const r = await runCommand(['checks', 'src/scheduler/queue.js', '--base', 'main'], { cwd });
   assert.equal(r.exitCode, 0, r.text);
-  assert.match(r.text, /^\d+ Checks bear on your change: 1 path given on the command line, not read from git\. --base was ignored, since paths were given\.\n\nChecks:\n/);
-  // The judge's material is asked for with the same change: the paths and the base this command was given.
-  assert.match(r.text, /\n {2}judgment {3}blueprint:one-stored-queue-holds-every:one-firer\n {13}for a judge other than you: intent checks --judge blueprint:one-stored-queue-holds-every:one-firer src\/scheduler\/queue\.js --base main\n/);
-  assert.match(r.text, /\n {2}none yet {3}blueprint:one-stored-queue-holds-every:failure-leaves-unfired\n {13}nothing can apply it yet: report it as not applied\n/);
-  assert.match(r.text, /\n {2}test {7}description:src\.scheduler\.queue-js:committed-before-resolve\n {13}no test is named for it: find one that decides it, or write one\n/);
+  assert.match(r.text, /^\d+ Checks bear on your change: 1 path given on the command line, not read from git\. --base was ignored, since paths were given\.\n\nChanged paths:\n  src\/scheduler\/queue\.js\n\nChecks:\n/);
+  // Both routes reach each sibling. The judge command preserves even the ignored base.
+  const routes = [
+    '             protects: Rejected',
+    '             paths: all changed paths',
+    '             why: description:src.scheduler.queue-js follows it',
+    "             why: holds this project's own Check on discipline:js-async.await-every-promise",
+  ];
+  assert.ok(r.text.includes([
+    '  judgment   blueprint:one-stored-queue-holds-every:one-firer',
+    '             Only the scheduler fires reminders or marks them fired.',
+    ...routes,
+    '             for a judge other than you: intent checks --judge blueprint:one-stored-queue-holds-every:one-firer src/scheduler/queue.js --base main',
+  ].join('\n') + '\n'), r.text);
+  assert.ok(r.text.includes([
+    '  none yet   blueprint:one-stored-queue-holds-every:failure-leaves-unfired',
+    '             When showing a notification fails, the entry stays unfired and the next tick tries it again.',
+    ...routes,
+    '             nothing can apply it yet: report it as not applied',
+  ].join('\n') + '\n'), r.text);
+  assert.match(r.text, /\n {2}test {7}description:src\.scheduler\.queue-js:committed-before-resolve\n {13}.+\n {13}protects: .+\n {13}paths: all changed paths\n {13}why: .+\n {13}no test is named for it: find one that decides it, or write one\n/);
   assert.match(r.text, /\n\nApply each Check: run the tests named, and give each judgment Check to a judge other than you\.\nThen fill intent\/\.reports\/(\S+)\.md, and run: intent report \1\n/);
   const plain = await runCommand(['checks', 'src/scheduler/queue.js'], { cwd });
   assert.doesNotMatch(plain.text, /--base was ignored/);

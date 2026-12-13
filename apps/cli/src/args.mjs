@@ -1,7 +1,7 @@
 // The command line's arguments: options as `--x v` or `--x=v`, `--` ends options, only some repeat.
 
 /**
- * Parse a command's arguments against its options, each `one` or `many`.
+ * Parse a command's arguments against its options, each `one`, `many` or `flag`.
  * Returns {positional, options, help} or {error}.
  */
 export function parseArgs(argv, spec) {
@@ -14,7 +14,13 @@ export function parseArgs(argv, spec) {
     const eq = a.indexOf('=');
     const name = eq < 0 ? a.slice(2) : a.slice(2, eq);
     if (name === 'help') { help = true; continue; }
-    if (!(name in spec)) return { error: `unknown option --${name}` };
+    if (!Object.hasOwn(spec, name)) return { error: `unknown option --${name}` };
+    if (spec[name] === 'flag') {
+      if (eq >= 0) return { error: `--${name} takes no value` };
+      if (name in options) return { error: `--${name} is given twice, and it does not repeat` };
+      options[name] = true;
+      continue;
+    }
     let value;
     if (eq >= 0) value = a.slice(eq + 1);
     else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) value = argv[++i];

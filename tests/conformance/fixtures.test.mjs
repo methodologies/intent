@@ -16,7 +16,8 @@ const diagOut = (d) => ({ file: d.file, line: d.line, code: d.code, severity: d.
 const recOut = (r) => ({
   id: r.id, layer: r.layer, title: r.title, summary: r.summary, meaningHash: r.meaningHash,
   checks: r.checks.map((c) => ({ id: c.id, line: c.line, claim: c.claim, failsWhen: c.failsWhen, holdsWhen: c.holdsWhen, evidence: c.evidence, limits: c.limits, appliedBy: c.appliedBy, hash: c.hash })),
-  relations: r.relations.map((x) => ({ verb: x.verb, ...(x.target !== null ? { target: x.target } : {}), ...(x.test !== undefined ? { test: x.test } : {}), line: x.line })),
+  relations: r.relations.map((x) => ({ verb: x.verb, ...(x.target !== null ? { target: x.target } : {}),
+    ...(x.test !== undefined ? { test: x.test } : {}), ...(x.glob !== undefined ? { glob: x.glob } : {}), line: x.line })),
   hasReadAgainst: r.hasReadAgainst,
   readAgainst: r.readAgainst.map((x) => ({ source: x.source, hash: x.hash, line: x.line })),
 });
@@ -68,13 +69,14 @@ function projectOut(M) {
       };
     }),
     appliesInForce: M.applies,
-    edges: M.edges.map((e) => ({ from: e.from, to: e.to, verb: e.verb, ...(e.check ? { check: e.check } : {}) })),
+    edges: M.edges.map((e) => ({ from: e.from, to: e.to, verb: e.verb, ...(e.check ? { check: e.check } : {}),
+      ...(e.verb === 'selects' ? { glob: e.glob, line: e.line, writer: e.writer } : {}) })),
     diagnostics: M.diagnostics.map(diagOut),
     gaps: (() => { const g = I.listGaps(M); return { ...g, codeNobodyExplainsListed: g.codeNobodyExplainsListed.map((x) => x.item) }; })(),
   };
 }
 
-for (const name of ['tiny', 'broken']) {
+for (const name of ['tiny', 'broken', 'selection']) {
   test(`fixture project/${name}`, () => {
     const expected = json(`project/${name}.expected.json`);
     const M = I.readProject(copyProject(name));
@@ -99,7 +101,7 @@ for (const f of list('forms', '.md')) {
     const a = assessForm(M, I.decode(read(`forms/${f}`)), name);
     const now = I.walk(M, { paths: ['src/scheduler/queue.js'], change: true }).checks;
     const got = { project: 'project/tiny', checksNow: a.checksNow ?? now, added: a.added ?? [], dropped: a.dropped ?? [],
-      kept: a.diagnostics.length === 0, codeMoved: a.header ? a.codeMoved : null,
+      kept: a.diagnostics.length === 0, codeMoved: a.header ? a.codeMoved : null, changedChecks: a.changedChecks ?? null,
       results: a.blocks?.map((b) => ({ check: b.check, result: b.result })), handingOn: a.handingOn, diagnostics: a.diagnostics.map(diagOut) };
     assert.deepEqual(plain(got), expected);
   });

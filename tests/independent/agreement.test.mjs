@@ -1,7 +1,6 @@
-// The independent reader (reader.py, written from the format rules of the contracts in spec/ and spec/fixtures/
-// alone) and Intent's Library, run over every fixture and over the paint-studio
-// example, must agree on every part both determine. Every project is read by both
-// from the same copy outside the repository, so nothing is written here.
+// Compare the Library and the Python reader on the same fixtures and Paint Studio.
+// Both readers use a disposable copy of each project outside Git.
+//
 //
 //   node --test tests/independent/agreement.test.mjs
 
@@ -94,6 +93,7 @@ const listed = diagnostics;
 function relation(r) {
   const o = { verb: r.verb, target: r.target ?? null, line: r.line };
   if (r.test !== undefined) o.test = r.test;
+  if (r.glob !== undefined) o.glob = r.glob;
   return o;
 }
 
@@ -142,9 +142,12 @@ function projectRecordFromLibrary(project, r) {
   };
 }
 
-const edge = (e) => (e.check === undefined
-  ? { from: e.from, to: e.to, verb: e.verb }
-  : { from: e.from, to: e.to, verb: e.verb, check: e.check });
+function edge(e) {
+  const o = { from: e.from, to: e.to, verb: e.verb };
+  if (e.check !== undefined) o.check = e.check;
+  if (e.verb === 'selects') Object.assign(o, { glob: e.glob, line: e.line, writer: e.writer });
+  return o;
+}
 
 /** The diagnostics Validate prints, read back from its text by the contracts' line form. */
 function printedDiagnostics(text) {
@@ -258,6 +261,17 @@ test('projects', { skip }, async (t) => {
   for (const f of projects) {
     await t.test(`project/${f}`, () => compareProject(t, `project/${f}`, copyOf(path.join(dir, f))));
   }
+  await t.test('repeated and unlinked selectors, their edges and stamp sources', () => {
+    const root = copyOf(path.join(dir, 'selection'));
+    const line = '- selects blueprint:scheduler:only-sender for **/*.js\n';
+    fs.appendFileSync(path.join(root, 'intent/description/src/README.md'), line
+      + '- selects blueprint:scheduler:missing for *.js\n- selects blueprint:scheduler:durable for ../*\n'
+      + '\n## Read against\n\n- blueprint:scheduler:only-sender sha256:0000000000000000\n');
+    fs.appendFileSync(path.join(root, 'intent/blueprint/scheduler.md'), '\n## Relations\n\n' + line);
+    fs.writeFileSync(path.join(root, 'intent/description/src/create.js.md'),
+      '---\n{"id":"description:create"}\n---\n# Create\n\nQueue one reminder.\n\n## Relations\n\n' + line);
+    compareProject(t, 'selector faults', root);
+  });
 });
 
 test('filled report forms', { skip }, async (t) => {

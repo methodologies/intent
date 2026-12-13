@@ -1,239 +1,115 @@
 # Writing an Assurance
 
-A Behavior says what the software does. An Assurance says how well and how
-safely it must do it. This page says how to write one that can be broken:
-what every Assurance settles, which questions each kind of quality raises,
-and what a weak one lets through. Read [principles.md](principles.md) first:
-this page leans on principles 1 to 5.
+An Assurance states a quality people can rely on, the conditions in
+which it must hold and the limits of the promise. Write it from the
+perspective of whoever would suffer if the software failed to keep it.
+Start with [the principles](principles.md).
 
-The examples come from a small todo app: a person keeps todos in lists, sets
-reminders on them, and can share a list with other people.
+## Find the line between a breach and a permitted result
 
-## What an Assurance is
+Two apps show “Reminder set.” Both deliver the reminder if left to
+run. Stop each process abruptly when the message appears. On restart,
+one app sends the overdue reminder. The other has lost it. The
+difference matters if protection begins at confirmation.
 
-An Assurance states a quality the software must have: its performance,
-reliability, security, privacy, accessibility, compatibility, and the rules it
-must comply with.
+"Reminders are reliable" leaves an agent to decide what may be lost.
+"Best effort on low-end phones" leaves the agent to decide which phones
+count as well. Put cases to the person that would have different
+answers under two readings.
 
-Working features do not establish any of these. A request can return the
-right answer while showing one person's todo to another, losing a change the
-person was told was saved, or arriving too late to be of use. A test of the
-feature passes in all three cases. So an agent working on one feature rarely
-thinks of an Assurance, and an Assurance exists to put it in front of every
-change it applies to.
+- **When does the promise begin?** A tap, a completed write and a
+  message saying the reminder is set are three events. Can the person
+  go by the message even if the write has yet to finish?
+- **What can happen next?** Try a process killed at that instant, a
+  restart of the phone, an update and a full disk on the next write.
+  Which of these must the reminder survive?
+- **What would be a breach?** Would it be enough to find the reminder
+  in the list on restart if it never fires?
+- **What lesser result is allowed?** If late delivery is allowed, what
+  can the person still count on? Who can settle any deadline?
+- **Where does the promise end?** Ask about a completed todo, a person
+  clearing the app's data and a failed attempt to set another reminder.
+  If saving a second reminder fails, may the first one disappear?
 
-Write it from the side of whoever is harmed when the quality is missing. "The
-store uses transactions" is how one implementation keeps a quality. "No
-reminder shown as set is ever lost" is the quality.
+Write one quality per record. Use `intent create assurance "<title>"`
+with the quality in the title. Say in the summary what is protected
+and from when. In **Holds under**, put the conditions that could
+disturb it. In **Limits**, distinguish a breach, a permitted lesser
+result and a case outside the promise. Identify the Behaviors the
+quality bounds or establish that it holds for the whole product.
+[Write the relation once](#which-changes-need-the-check).
 
-Create the record with `intent create assurance "<title>"`. Intent makes the
-ID from the title and never changes it afterwards.
+If two qualities pull against each other, show the person one case
+where both matter. A support message could explain a failed import by
+quoting private text. Find out what the message must still tell the
+reader and what it may never disclose. Keep an unsettled choice open
+with whoever can settle it.
 
-Intent gives the new record two sections, **Holds under** and **Limits**, and
-a **Relations** section. The paragraph under the title states the quality and
-the moment it starts to apply. Holds under lists the conditions. Limits says
-what counts as a breach, what lesser outcome is tolerated, and where the
-Assurance stops. What a number means, and what gives way when two Assurances
-collide, go in a section of their own when they need more than a line.
-
-## What every Assurance settles
-
-Each of these is found out from the person or asked of them. None is supplied
-by whoever writes the record.
-
-**The quality, and what it protects.** One quality per record. "Secure and
-reliable" is at least two, and states neither.
-
-**The line at which it starts to apply.** Receiving a request, storing a
-change, and telling the person it is saved are three different moments. "No
-reminder is lost" means one thing if it starts when the person presses the
-button and another if it starts when the app shows the reminder as set. Name
-the moment.
-
-**The conditions it holds under.** The app killed at any instant. The phone
-restarted. The disk full. A hundred reminders due in one minute. A person
-removed from a list while they are looking at it. These are what an agent has
-to think of, and they are where the quality is lost. The ordinary path rarely
-breaks an Assurance.
-
-**What counts as a breach, and what lesser outcome is tolerated.** A reminder
-may fire late and that is acceptable. It may not fail to fire. Without this
-line an agent cannot tell a violation from a degraded mode that was meant.
-
-**Where it stops.** It does not hold if the person clears the app's data.
-Limits keep an Assurance true. One with none is either false ("never loses
-anything, ever") or empty ("best effort").
-
-**What its number means, if it has one.** A number is exact only with what
-surrounds it: where it is measured, over which cases, under what load, how it
-is summarised, and how many may miss. Precision does not always need a number.
-"No reminder is ever lost" is exact as it stands. And a target nobody chose is
-not a target: where the number is not settled, write that it is not settled,
-and whose it is.
-
-**What gives way when two Assurances collide.** Detailed diagnostics can
-expose private text. A fast recovery can drop a change that was acknowledged.
-Where two qualities pull against each other, say which wins and what the
-software does then.
-
-## The kind of quality tells you what to ask
+## Choose the observation the quality needs
 
 ### Something must stay true
 
-"A person who has not accepted an invitation sees nothing of the list."
+Suppose a person who has yet to accept an invitation must see nothing
+of the list. Try opening it while the invitation is pending, accepting,
+then opening it again. A successful read after acceptance shows too
+little. A reader that refuses everyone also protects the list from
+strangers. Use the Behavior to find a person entitled to read it.
+Ask whether even a brief preview before acceptance is a breach.
 
-Name the fact that must stay true, in terms someone could check, and follow
-it through every operation that could disturb it: creating, changing,
-removing, retrying, failing halfway, recovering. Say whether a temporary
-breach is allowed, and what ends it.
+### A right can change while the work is in progress
 
-"Sending an invitation does not change the members file" names a place in the
-code and protects nothing: other code can add the member without touching that
-file.
+Follow a todo's text through sharing, removal, an export already under
+way and a notification sent to a lock screen. Which readers may still
+see which copies? A check of membership when an export starts leaves
+open the case of a member removed before the file is ready. Ask when
+the right is judged. That tells the test writer where to pause.
 
-Ask for one state, or one step from a state to the next, that would violate
-it. If you cannot name one, it is not yet stated.
+### A measure must stay within a limit
 
-### It must survive a disturbance
+"Within five seconds" can mean until the scheduler asks for a
+notification or until the person can see it. Say which event starts
+the clock and which stops it. Name the clock, unit, load, population,
+period and treatment of late, failed and missing cases. If the target
+is open, put two different results to the person. Leave the proposed
+number out of the Check.
 
-"Once the app has shown a reminder as set, that reminder fires, however the
-app stops, restarts or updates in between."
+Suppose the agreement requires at least 99 of a particular batch of
+100 submitted jobs to finish in time. Count from the submissions.
+One timeout and 99 timely finishes meet it. Two timeouts and 98 timely
+finishes break it. Count only the returned answers and both programs
+score perfectly. A recorder that lost two answers leaves a different
+question. [Work a batch by hand](checks.md#measurement) before choosing
+the observations.
 
-Describe the disturbance: what happens, in what conditions, to what. Say what
-loss or interruption is permitted and what is not. If the software may run in
-a reduced way for a while, say what it still protects while it does, and what
-marks the return to normal. If recovery takes a replay or a person, say what
-the recovered state is.
+For a capacity limit, try an otherwise valid edit that reaches the
+limit exactly and one that goes just past it. In a drawing that holds
+1,200 marks across its layers, put 600 on each of two layers. A limit
+mistakenly applied to each layer will let another one through. If a
+refusal must leave the drawing intact, compare the marks themselves.
+An unchanged count can hide a lost mark replaced by the new one.
 
-"A reminder can be read back after it is set" is satisfied by a store that
-loses everything on restart.
+### Someone needs to diagnose or recover from a failure
 
-Ask whether a reader could tell a breach, a permitted reduced mode, and a
-condition outside the Assurance apart.
+What can a support person tell from the records they are allowed to
+read? Give them a reminder that was never set, one lost after it was
+set and one sent but never shown. Say which they must tell apart, with
+what access and whose help. A long log that looks identical in all
+three cases would be useless.
 
-### Who may see or do what
+### The same task must remain possible
 
-"A todo's text is shown only to the members of its list."
+For accessibility, follow the task through an error and its recovery.
+Can someone using a screen reader find the field that failed, correct
+it and finish? For compatibility, open a list saved by an earlier
+version and look for the field that is easy to lose. Name the users,
+versions and conditions covered. Settle which results must be
+equivalent and what may differ.
 
-Name what is protected, who interacts with it, and what each may do. State a
-breach as something observable. Then follow the protection through time:
-sharing, removal from a list, deletion, export, the notification already
-delivered to a lock screen, the copy in a log. A right checked when a long
-operation starts may be gone before it ends.
+## Derive a Check at the instant the quality can be lost
 
-"Only members can see a shared list" leaves open the notification sent to
-someone removed a second earlier, and the export they started before that.
-
-Ask whether code could use every mechanism the record names and still show
-the protected thing to the wrong person.
-
-### It must be fast enough, or fit within a limit
-
-"A reminder's notification reaches the phone within five seconds of its
-time."
-
-Give the number its meaning: which operation, where the timing starts and
-ends, in what unit, over which cases, summarised how, over what period. Say
-whether failures count: a bound measured over successes only is met by failing
-the slow cases. Say what load it holds under, and what the software does
-beyond that load.
-
-The sentence above contains a number and is still incomplete. Five seconds
-from the reminder's time to the scheduler handing off is one Assurance.
-Five seconds to the phone showing it is another.
-
-Ask whether two readers could report different results from the same
-observations, because they chose different clocks, different cases to count,
-or a different summary.
-
-### People must be able to diagnose, restore or change it
-
-"From what the app records, a person supporting it can tell whether a
-reminder that did not appear was never set, was set and lost, or was sent and
-not shown."
-
-Name who has to do it, what starts it, and what they must be able to achieve.
-State what they are assumed to have: which records, which access, and whether
-the person who wrote the code is available. An adjective such as "observable"
-or "maintainable" guides nobody until it names a situation and a result.
-
-"The scheduler is observable" is satisfied by emitting many events that help
-nobody understand a failure.
-
-Ask whether the reader could recognise success, and a concrete violation,
-without inventing what the person had to work with.
-
-### It must work for everyone and everything it is meant to
-
-"Every action on a reminder can be completed with a screen reader." "This
-version opens lists saved by the last three versions."
-
-Name who or what relies on it, the task, and the conditions. Say what must
-stay equivalent and what may differ: equal access to an outcome does not
-need an identical screen. Include the states that are easy to forget. A form
-that works with a keyboard until it shows an error has not met it. A reader
-that opens an old list and silently drops a field has not met it either.
-
-"Reminders support screen readers" does not say whether a person can finish
-the task or only begin it.
-
-Ask whether the person, or the other program, can complete the task across
-the conditions named, including the failure and the recovery.
-
-## Whole product, or named Behaviors
-
-An Assurance applies to the Behaviors it names, or to the whole product.
-
-When it limits particular Behaviors, relate them. Write `bounds <behavior
-id>` in the Assurance when the Behavior already exists as you write it. When
-the Assurance came first, each Behavior written later names it with
-`bounded by`. Write one side only. Intent reads it both ways.
-
-Write `bounds the whole product` when the quality holds for everything. Intent
-then brings the Assurance, and its Checks, to every change. Keep such
-Assurances few and short: every agent reads them on every task.
-
-## What to leave to other layers
-
-- **One feature's outcome.** "Snoozing delays a reminder by ten minutes" is a
-  Behavior.
-- **How it is achieved.** "Writes go through one transaction" is a Blueprint,
-  if it was agreed, or a Description, if it is simply how the code works.
-- **Limits written as excuses.** "Where possible" and "best effort" say
-  nothing. Name the case: "if the person clears the app's data".
-
-## Its Checks
-
-A Check on an Assurance goes where the quality could be lost: to the
-conditions the record names. For "no reminder is lost", the Check kills the
-app in the instant after the reminder is shown as set. A Check that sets a
-reminder and reads it back in the same run confirms the ordinary path, which
-was never in doubt.
-
-A Check on a measured Assurance repeats the measure's meaning in its
-**Evidence**: where the clock starts and stops, which cases are counted, under
-what load ([checks.md](checks.md)).
-
-## A weak Assurance, and what it lets through
-
-```markdown
-# Reliability
-
-Reminders are reliable.
-
-## Limits
-
-Best effort on low-end devices.
-```
-
-Nothing breaks this. It names no failure, no moment at which it starts to
-apply, and no condition. Its one limit excuses anything on any device someone
-is willing to call low-end. An agent that loses every reminder on restart has
-not contradicted a word of it.
-
-The same Assurance, written: it starts when the app shows the reminder as
-set, holds through a kill, a restart, an update and a full disk, tolerates
-lateness, and stops when the person clears the app's data.
+Read this Reminders record for the first instant of protection.
+Separate what its **Limits** exclude from what the Check's **Limits**
+leave unexamined.
 
 ```markdown
 ---
@@ -241,8 +117,8 @@ lateness, and stops when the person clears the app's data.
 ---
 # No reminder shown as set is ever lost
 
-Once the app has shown a reminder as set, that reminder fires, however the app
-stops, restarts or updates in between.
+When the app confirms a reminder, stopping, restarting or updating the
+app must not lose it. The reminder still fires if it remains set.
 
 ## Holds under
 
@@ -252,38 +128,147 @@ stops, restarts or updates in between.
 
 ### Check kept-through-crash
 
-**Claim.** A reminder the app has shown as set fires after the app is killed
-in the instant after showing it.
+**Claim.** If the app is killed immediately after confirming a reminder,
+that reminder fires when the app restarts after its due time.
 
-**Holds when.** A fresh process, opened on the same store and started after
-the reminder's time, sends one notification for it. The reminder is expected
-because the first process was told that it was set.
+**Holds when.** The caller saw the reminder confirmed. After restart,
+the notifier receives at least one send for that same reminder. The
+confirmation is what commits the app to delivery.
 
-**Fails when.** The reminder is gone after the kill, because it was shown as
-set before it reached the store. Or it is in the store and never fires,
-because nothing looks for it at the next start.
+**Fails when.** The caller saw success but a pending write died with the
+process, or startup ignores the overdue reminder.
 
-**Evidence.** A test that sets a reminder, keeps nothing of that process but
-the store's file, opens the app again on the file, starts it after the
-reminder's time, and counts the notifications.
+**Evidence.** Set an identified reminder in a separate process. At
+confirmation stop it without running shutdown handlers or waiting for
+more writes. Open the same store after the due time in a different
+process and observe sends for the confirmed ID.
 
-**Limits.** Says nothing about a full disk, an update of the app or a restart
-of the phone.
+**Limits.** This interruption leaves duplicates, phone restarts, loss of
+power, updates and a later full disk unexamined.
 
 **Applied by.** test
 
 ## Limits
 
-- A reminder may fire late. It never fails to fire.
-- It does not hold if the person clears the app's data or removes the app.
-- It does not apply before the app has shown the reminder as set.
+- A late notification establishes survival. The Behaviors set the timing
+  and count.
+- This promise starts at confirmation and covers reminders that remain
+  set. Completing the todo cancels the reminder.
+- Clearing the app's data or removing the app ends the promise.
 ```
 
-## What no check sees
+### Review the crash Check
 
-- Whether the quality is the one that matters, or the condition that will
-  break it is on the list.
-- Whether a number was chosen by anyone.
-- Whether "the whole product" was meant, or written for convenience.
-- Whether the software has the quality. Only applying the Checks to the code
-  says anything about the code.
+A clean shutdown gives a pending write time to finish. Both programs
+at the start of this page can pass that test. The Check needs a way
+to separate them at the instant the person sees "set".
+
+1. **Establish the promise.** Set A for a known time. Observe the
+   confirmation. A test that sees only the value returned to a screen
+   leaves the display itself unexamined. Keep A's identity and time
+   outside the process. A test that looks only for reminders the store
+   has retained can never notice a missing one.
+2. **Reach the interruption.** Where a write can still be pending, hold
+   it. If the app confirms while the write waits, interrupt then.
+   If confirmation depends on the write, release it and interrupt as
+   soon as confirmation comes. Give neither app a graceful exit.
+3. **Recover from what survived.** Start afresh on the same storage
+   after A falls due. Follow A through recovery to the notification.
+   An entry still present but never considered for delivery can be lost
+   to the person just as surely as a missing entry.
+4. **Challenge the observation.** Could the new reader share a cache
+   with the first? Could the write finish between the confirmation and
+   the interruption? Ask [another reader](judge.md) what evidence
+   would rule each out.
+
+Now try a writer that records A in a journal before confirming and
+updates the main file later. It can recover A from the journal. A
+Check requiring A to be in the main file at confirmation would reject
+that design without a word in the Assurance to justify it.
+
+Delivery of A establishes its survival in this case. A duplicate
+raises a separate question about the Behavior that requires one
+delivery. A late delivery can keep the promise against loss while
+breaking a timing requirement elsewhere.
+
+Silence at an arbitrary timeout cannot distinguish delay from loss.
+Look for evidence that A is gone with no way to deliver it. If all you
+know is that you stopped watching, say what remains undecided. The
+Check cannot supply a deadline the person never chose.
+
+### Change one condition
+
+Try the full disk next. First get confirmation of A. While setting B,
+make the disk refuse the write. Reopen and follow **A** through
+delivery. A writer that truncates the old document before attempting
+the new one can report the error on B correctly and still lose A.
+
+B without confirmation is outside this promise. Its absence alone
+cannot refute it. If B was also shown as set, it too is protected.
+Whether the caller should have been told about the write error is a
+question for the outcome and any applicable [practice](discipline.md).
+The crash Check leaves the disk case open even though the Assurance
+covers it. That is a reason to consider a separate Check under
+**Holds under**. In Reminders, the `failed-write-never-confirms`
+Check in the caller's [Description](description.md#what-the-caller-must-learn)
+examines the error returned for B and the stored entries. It can hold
+even if the scheduler never sends A. For the Assurance, follow A all
+the way to delivery.
+
+## Which changes need the Check?
+
+Read the [Behaviors](behavior.md) this Assurance bounds. They tell you
+what counts as delivery and when the person has cancelled it. Give
+their writers the conditions the outcome must survive.
+A [Blueprint](blueprint.md) may explain why writes go through one
+queue. Use the [Descriptions](description.md) to locate confirmation,
+the write, the restart and the tests. Keep the quality independent
+of the storage design.
+
+- For named Behaviors, write `- bounds <behavior id>` in **Relations**
+  in the Assurance or `- bounded by <assurance id>` in the Behavior.
+  In Reminders the Behaviors name the Assurance, so the Assurance
+  needs no line back. Either way, reaching the Behavior by an ordinary
+  route brings the Assurance.
+- A Description or Blueprint can say `- keeps <assurance id>`. The
+  store can protect an accepted reminder without itself delivering a
+  notification.
+- Use `- bounds the whole product` only when the quality applies to
+  everything. Every change then brings the Assurance and its Checks.
+  If only the store is missing the Check, look at the store's
+  Description before widening the scope.
+
+Try both routes in Reminders, one path at a time.
+
+```sh
+intent read assurance:no-reminder-shown-set-ever-lost:kept-through-crash
+intent checks --list src/store/store.js
+intent checks --list src/scheduler/scheduler.js
+```
+
+The store's Description says `keeps`. The scheduler serves a Behavior
+that this Assurance bounds. Look for the same Check and the reason
+it reached each path. If a [folder rule](description.md#get-a-check-to-a-new-file)
+selects just a Behavior's Check for a new file, that rule alone does
+not bring the Assurance along. Try the new path too.
+
+### Inspect the interruption and the send
+
+In `tests/store/crash.test.js` a child process records the returned
+confirmation and immediately kills itself. The parent opens the same
+store, starts the scheduler after the due time and requires at least
+one send to the notifier for that confirmed ID.
+Try delaying the write until the next microtask or a shutdown handler.
+The test should catch both. Opening a second reader after an orderly
+shutdown gives either writer time to finish.
+
+For this small app the return stands for what the caller shows. A real
+screen, or an independent writer that keeps going when the app dies,
+would need its own observation. In particular, killing the process
+after a confirmation does not establish that every race with a
+concurrent writer was tried.
+
+Keep an [`applies` line](description.md#the-description-of-a-test-file)
+only for a test that answers the whole question. If all it shows is
+recovery from a completed write, say so in the test file's Description
+and leave the missing evidence visible.

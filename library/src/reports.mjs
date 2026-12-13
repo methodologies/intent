@@ -1,23 +1,12 @@
 // Reports: the kept reports that match, each as one agent's account, with no totals.
 import path from 'node:path';
-import { decode, linesOf, byPath, oneLine } from './text.mjs';
-import { tryJSON, plain } from './json.mjs';
+import { decode, linesOf, byPath, lower, oneLine } from './text.mjs';
 import { RECORD_ID, CHECK_ID, recordOfCheck, atOrUnder } from './ids.mjs';
-import { readFormBody } from './form.mjs';
+import { readFormHeader, readFormBody, pendingEntries, fieldValue } from './form.mjs';
 import { findRoot } from './project.mjs';
 import { entries, readBytes } from './fsx.mjs';
 import { refuse, answer, resolvePath, labelled, parts, count } from './answer.mjs';
 import { short7 } from './git.mjs';
-
-/** A kept report's header, or null when it cannot be read. */
-function keptHeader(L, name) {
-  if (L.length < 3 || L[0] !== '---' || L[2] !== '---') return null;
-  const n = tryJSON(L[1]);
-  if (!n || n.type !== 'object') return null;
-  const v = plain(n);
-  const strings = (a) => Array.isArray(a) && a.every((x) => typeof x === 'string');
-  return v.form === name && typeof v.kept === 'string' && strings(v.paths) && strings(v.checks) && typeof v.given === 'boolean' ? v : null;
-}
 
 const isDay = (s) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const d = new Date(`${s}T00:00:00.000Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s; };
 
@@ -33,12 +22,24 @@ export function keptReports(root) {
     const name = e.name.slice(0, -3), file = `intent/.reports/kept/${e.name}`;
     const text = decode(readBytes(path.join(dir, e.name)) ?? Buffer.alloc(0));
     const L = text === null ? [] : linesOf(text);
-    const h = keptHeader(L, name);
+    const h = L[0] === '---' && L[2] === '---' ? readFormHeader(L[1], name, { kept: true }) : null;
     if (!h) { unreadable.push(`${file}: its header cannot be read`); continue; }
     kept.push({ name, file, h, body: readFormBody(L, h.checks, file, () => true) });
   }
-  const forms = entries(path.join(root, 'intent/.reports')).filter((e) => e.isFile() && e.name.endsWith('.md')).length;
+  const forms = pendingEntries(path.join(root, 'intent/.reports')).length;
   return { kept, unreadable, forms };
+}
+
+/** Read the written blocks first. A missing block cannot erase its historical claim. */
+export function* reportEntries({ h, body }) {
+  const blocks = new Map(body.blocks.map((b) => [b.check, b]));
+  const basis = new Map(h.basis.map((b) => [b.id, b]));
+  const changed = new Set(h.changedChecks);
+  for (const id of new Set([...blocks.keys(), ...h.checks])) {
+    const block = blocks.get(id);
+    const judgment = !!block?.result && block.result !== 'not applied' && lower(fieldValue(block.appliedBy)) === 'judgment';
+    yield { id, block, original: basis.get(id), basisChanged: changed.has(id), judgment };
+  }
 }
 
 export function reports({ cwd, check, record, path: given, since }) {
@@ -62,11 +63,15 @@ export function reports({ cwd, check, record, path: given, since }) {
   for (const k of list) {
     const span = k.h.given ? 'given' : `since ${k.h.base ? short7(k.h.base) : 'its base'}`;
     lines.push(`Report ${k.name}, kept ${k.h.kept}: ${count(k.h.paths.length, 'path')} ${span}, revision ${k.h.revision ? short7(k.h.revision) : 'none'}${k.h.codeMoved ? '; the code moved after its form was made' : ''}`);
-    for (const b of k.body.blocks) {
-      if (check !== undefined && b.check !== check) continue;
-      if (record !== undefined && recordOfCheck(b.check) !== record) continue;
-      lines.push(`  ${b.check}`, `    result: ${b.result ?? '(not read)'}`,
-        `    applied by: ${b.appliedBy}`, `    evidence: ${b.evidence}`, ...(b.appliedBy.toLowerCase().replace(/\.$/, '') === 'judgment' ? [`    judged by: ${b.judgedBy}`] : []));
+    for (const { id, block, original, basisChanged, judgment } of reportEntries(k)) {
+      if (check !== undefined && id !== check) continue;
+      if (record !== undefined && recordOfCheck(id) !== record) continue;
+      lines.push(`  ${id}`, `    original claim: ${original.claim}`);
+      if (basisChanged) lines.push("    Warning: this Check's basis changed between preparation and submission.");
+      lines.push(`    result: ${block?.result ?? '(not read)'}`);
+      if (!block) continue;
+      lines.push(`    applied by: ${block.appliedBy}`, `    evidence: ${block.evidence}`);
+      if (judgment) lines.push(`    judged by: ${block.judgedBy}`);
     }
     for (const sub of ['Tests that apply Checks', 'Intent that looked missing, wrong or unclear']) {
       lines.push(`  ${sub}:`, ...(k.body.handingOn[sub] ?? []).map((x) => `    ${x}`));

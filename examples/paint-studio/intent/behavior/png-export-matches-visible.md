@@ -3,31 +3,37 @@
 ---
 # PNG export matches the visible composition
 
-The exported image shows what the artist sees, at document size, whatever the zoom.
+Export PNG gives the artist a document-size image at any zoom.
 
 ## Outcome
 
-Export PNG downloads a 960 by 640 image of the visible layers, in order, each at its opacity, on the opaque warm paper. Hidden layers are left out. The zoom and the editor's controls change nothing in it, and a drag in progress is not in it.
+The 960 by 640 image shows visible layers in order at their chosen
+opacity over opaque warm paper. It leaves out hidden layers, editor
+controls and any drag still in progress.
 
 ## Edge cases
 
-- Export at 50 percent zoom still gives a 960 by 640 PNG, the same as at any other zoom.
+Zooming out changes the view. The downloaded PNG keeps the same
+dimensions and image, even at 50 percent zoom.
 
 ### Check export-matches-composition
 
-**Claim.** The exported PNG is 960 by 640 and identical at any zoom, with the
-warm paper beneath and hidden layers left out.
+**Claim.** PNG export keeps the 960 by 640 image at any zoom, with warm
+paper under the visible marks and hidden layers omitted.
 
-**Holds when.** Sampled pixels match; samples cover chosen regions, not every
-pixel.
+**Holds when.** Both exports have the same image. The overlap shows the
+visible stroke's color. Unpainted paper is opaque and warm.
 
-**Fails when.** The PNG depends on the zoom, includes a hidden layer, or lacks
-the paper.
+**Fails when.** Zoom changes the output, the hidden layer contributes to
+the overlap or paper is transparent or missing.
 
-**Evidence.** A browser test that exports the PNG at two zoom levels and
-compares the two files byte for byte, then decodes one and reads its size, a
-pixel on the visible stroke that a hidden layer also covers, and a pixel of
-paper.
+**Evidence.** Hide blue paint above a red stroke. Export, zoom out and
+export again. Compare the files and decode one to check dimensions,
+the overlap and an unpainted pixel.
+
+**Limits.** The test compares the two files byte for byte and samples
+two pixels. It leaves export of a partially transparent visible layer
+unexamined.
 
 **Applied by.** test
 

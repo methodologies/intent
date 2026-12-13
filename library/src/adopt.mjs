@@ -30,7 +30,7 @@ function changes(before, after) {
   const a = new Map(before.checks.map((c) => [c.slug, c])), b = new Map(after.checks.map((c) => [c.slug, c]));
   for (const [slug, c] of b) {
     if (!a.has(slug)) out.push(`Check ${slug} added`);
-    else if (a.get(slug).hash !== c.hash) out.push(`Check ${slug} changed`);
+    else if (a.get(slug).hash !== c.hash || a.get(slug).appliedBy !== c.appliedBy) out.push(`Check ${slug} changed`);
   }
   for (const slug of a.keys()) if (!b.has(slug)) out.push(`Check ${slug} removed`);
   return out;
@@ -81,8 +81,12 @@ export function adopt({ cwd, dir, applies = [] }) {
     if (changed.length) lines.push('Disciplines changed:', ...changed.map((x) => `  ${x.id}: ${x.what.join('; ')}`));
     if (copyPrint !== earlier.fingerprint) lines.push('The copy differed from its release; those edits were replaced.');
     const touched = new Set([...removed, ...changed.map((x) => x.id)]);
-    const naming = M.edges.filter((e) => e.verb === 'practice' && touched.has(e.to)).map((e) => `${e.from} practice ${e.to}`);
-    if (naming.length) lines.push('Project records that name a changed or removed Discipline:', ...[...new Set(naming)].map((x) => `  ${x}`), 'Reread each, then stamp it: intent drift lists them.');
+    const naming = M.edges.filter((e) => touched.has(e.to)).map((e) => {
+      const relation = M.records.get(e.writer).live.find((r) => r.line === e.line);
+      return `${e.from} ${relation.text.slice(2)}`;
+    });
+    if (naming.length) lines.push('Project records that name a changed or removed Discipline:', ...[...new Set(naming)].map((x) => `  ${x}`),
+      'Reread each and check its links before stamping. A change to Applied by alone leaves the stamp hash unchanged.');
   }
   return answer(lines);
 }

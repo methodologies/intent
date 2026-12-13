@@ -50,7 +50,7 @@ export function fetch({ cwd, args = [], base, more }) {
   const baseArgs = [];
   if (!args.length) {
     const c = gitChange(M, base);
-    if (c.refusal) return refuse(c.refusal, NO_GIT.has(c.refusal.code) ? 'Give paths, IDs or words to fetch for.' : 'Name where the change starts with --base REV, or give paths, IDs or words to fetch for.');
+    if (c.refusal) return refuse(c.refusal, NO_GIT.has(c.refusal.code) || c.refusal.code === 'CHANGE_READ' ? 'Give paths, IDs or words to fetch for.' : 'Name where the change starts with --base REV, or give paths, IDs or words to fetch for.');
     if (!c.paths.length) return answer([`The change touches no paths ${c.how}, so there is no intent to fetch for it. Give paths, IDs or words, or name another start with --base REV.`]);
     if (base !== undefined) baseArgs.push('--base', base);
     seeds = { paths: c.paths, change: true };
@@ -80,7 +80,10 @@ export function fetch({ cwd, args = [], base, more }) {
   const ordered = [...w.records.filter(forAll).sort((a, b) => byPath(a.id, b.id)), ...w.records.filter((item) => !forAll(item))];
   const entries = ordered.map((item) => {
     const rec = M.records.get(item.id);
-    return { id: item.id, title: titleOf(rec), checks: rec.checks.length, always: forAll(item), lines: ['---', `${rec.id}  (${rec.file})`, ...recordText(rec)] };
+    const subset = item.selected.length < rec.checks.length
+      ? [`Selected Checks: ${item.selected.map((id) => id.split(':').at(-1)).join(', ')}. Other Checks in this record are context.`] : [];
+    return { id: item.id, title: titleOf(rec), checks: item.selected.length, always: forAll(item),
+      lines: ['---', `${rec.id}  (${rec.file})`, ...subset, ...recordText(rec)] };
   });
   const start = token ? token.k : 0;
   if (token && (token.h !== bounded({ opening: [], entries, start: 0, closingLines: [], repeat: () => '' }).hash || start < 1 || start >= entries.length)) {

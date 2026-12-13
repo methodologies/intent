@@ -71,15 +71,11 @@ test("initial desktop, tools, pixel output, one edit, zoom alignment and cancell
   await drag(p, "Fill", [175, 250]);
   expect(await pixels(p, 175, 250)).toEqual([0, 0, 255, 255]);
   expect(await pixels(p, 280, 250)).toEqual([255, 250, 240, 255]);
-  let before = await state(p);
-  await drag(p, "Eyedropper", [175, 250]);
-  await expect(p.locator("#hex")).toHaveValue("#0000ff");
-  expect(await state(p)).toEqual(before);
   await p.getByRole("button", { name: "Zoom out", exact: true }).click();
   await ink(p, "#00ff00");
   await drag(p, "Brush", [600, 450], [650, 450]);
   expect(await pixels(p, 625, 450)).toEqual([0, 255, 0, 255]);
-  before = await state(p);
+  const before = await state(p);
   const beforeImage = await image(p);
   await p.getByRole("button", { name: "Rectangle", exact: true }).click();
   const r = await p.locator("#canvas").boundingBox();
@@ -102,6 +98,54 @@ test("initial desktop, tools, pixel output, one edit, zoom alignment and cancell
     path: ".local/artifacts/desktop-tools.png",
     fullPage: true,
   });
+});
+test("eyedropper takes the visible color without editing or losing redo", async ({
+  page: p,
+}) => {
+  const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  const sample = async (rgba) => {
+    const hex = "#" + Buffer.from(rgba.slice(0, 3)).toString("hex");
+    await ink(p, "#00ff00");
+    await expect(p.locator("#hex")).toHaveValue("#00ff00");
+    await expect(p.locator("#color")).toHaveValue("#00ff00");
+    const drawing = await image(p);
+    const saved = await state(p);
+    const history = await p.locator("#history-count").innerText();
+    await drag(p, "Eyedropper", [175, 100]);
+    await expect(p.locator("#hex")).toHaveValue(hex);
+    await expect(p.locator("#color")).toHaveValue(hex);
+    expect(await image(p)).toEqual(drawing);
+    expect(await state(p)).toEqual(saved);
+    await expect(p.locator("#history-count")).toHaveText(history);
+  };
+
+  await ink(p, "#ff0000");
+  await drag(p, "Brush", [100, 100], [250, 100]);
+  await click("Add layer");
+  await ink(p, "#0000ff");
+  await drag(p, "Brush", [100, 100], [250, 100]);
+  await p.locator("#layer-opacity").fill("50");
+  await p.locator("#layer-opacity").dispatchEvent("change");
+  const shown = await state(p);
+  const blend = await pixels(p, 175, 100);
+  expect(Math.abs(blend[0] - 127)).toBeLessThanOrEqual(1);
+  expect(Math.abs(blend[2] - 128)).toBeLessThanOrEqual(1);
+  expect(blend[1]).toBe(0);
+
+  await click("Hide Layer 2");
+  const hidden = await state(p);
+  expect(await pixels(p, 175, 100)).toEqual([255, 0, 0, 255]);
+  await sample([255, 0, 0, 255]);
+  await click("Undo");
+  expect(await state(p)).toEqual(shown);
+  expect(await pixels(p, 175, 100)).toEqual(blend);
+  await sample(blend);
+  await expect(p.locator("#redo")).toBeEnabled();
+  await click("Redo");
+  expect(await state(p)).toEqual(hidden);
+  await click("Select Layer 1");
+  await drag(p, "Brush", [100, 200], [250, 200]);
+  expect(await pixels(p, 175, 200)).toEqual(blend);
 });
 test("overlapping layers: select lower, opacity, visibility, rename, order, delete and undo", async ({
   page: p,
@@ -220,11 +264,13 @@ test("invalid imports preserve artwork, storage failure remains visible and edit
   await drag(p, "Brush", [100, 100], [200, 100]);
   const original = await state(p),
     originalImage = await image(p);
+  const valid = JSON.stringify(original);
+  const oversized = valid + " ".repeat(2 * 1024 * 1024 + 1 - Buffer.byteLength(valid));
   const invalid = [
-    ["broken", "{"],
-    ["version", JSON.stringify({ ...original, version: 2 })],
-    ["size", " ".repeat(2 * 1024 * 1024 + 1)],
-    ["dimensions", JSON.stringify({ ...original, width: 999999 })],
+    ["broken", "{", "Invalid JSON. Choose a Pigment project file."],
+    ["version", JSON.stringify({ ...original, version: 2 }), "Unsupported project version. Use a Pigment version 1 project."],
+    ["size", oversized, "Project exceeds the 2 MiB capacity."],
+    ["dimensions", JSON.stringify({ ...original, width: 999999 }), "Document dimensions must be 960 × 640."],
     [
       "coordinates",
       JSON.stringify({
@@ -236,14 +282,17 @@ test("invalid imports preserve artwork, storage failure remains visible and edit
           },
         ],
       }),
+      "Invalid drawing coordinates.",
     ],
   ];
-  for (const [name, text] of invalid) {
+  for (const [name, text, expected] of invalid) {
     await p.locator("#file").setInputFiles({
       name: name + ".json",
       mimeType: "application/json",
       buffer: Buffer.from(text),
     });
+    // The previous error can remain visible while the file is being read.
+    await expect(p.locator("#message")).toHaveText(expected);
     await expect(p.locator("#message")).toHaveClass(/error/);
     expect(await state(p)).toEqual(original);
     expect(await image(p)).toEqual(originalImage);

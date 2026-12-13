@@ -168,48 +168,57 @@ export function textBlocks(M, rec) {
  * words, with `attend` when they are `test: none named yet` or `not stated`.
  */
 export function howApplied(M, check) {
-  const ties = L.testsInForce(M, check.id).map((a) => ({ path: a.path, test: a.test, by: a.by }));
+  const ties = L.testsInForce(M, check.id).map((a) => ({ path: a.path, test: a.test, by: a.by, drift: outOfDate(M, M.records.get(a.by)) }));
   if (ties.length) return { ties, words: L.howApplied(M, check) };
   const words = L.howApplied(M, check);
   return { ties: [], words, attend: check.appliedBy === null || check.appliedBy === 'test' };
 }
 
 /** A relation's words from each side, in the margin's order: as written from the record it runs from, and as Read says it from the other. */
-const OUT = { serves: 'serves', follows: 'follows', keeps: 'keeps', 'bounded by': 'bounded by', applies: 'applies', practice: 'practice' };
-const IN = { serves: 'serves it', follows: 'follows it', keeps: 'keeps it', 'bounded by': 'bounded by it', applies: 'applies it', practice: 'practice it' };
+const OUT = { serves: 'serves', follows: 'follows', keeps: 'keeps', 'bounded by': 'bounded by', applies: 'applies', practice: 'practice', selects: 'selects' };
+const IN = { serves: 'serves it', follows: 'follows it', keeps: 'keeps it', 'bounded by': 'bounded by it', applies: 'applies it', practice: 'practice it', selects: 'selects it' };
 const PHRASES = [...Object.values(OUT), ...Object.values(IN)];
+
+/** The same Check, test or glob on both sides of a link. Placement faults belong to the whole file. */
+function checkOfEdge(M, edge) {
+  const check = { id: edge.check, slug: M.checks.get(edge.check).slug };
+  if (edge.verb === 'selects') return { ...check, glob: edge.glob };
+  const from = M.records.get(edge.from);
+  const tie = from.live.find((r) => r.line === edge.line);
+  const faults = tie.inForce ? [] : M.diagnostics.filter((d) => d.file === from.file
+    && (['RECORD_FOLDER', 'DESCRIPTION_PLACE', 'DESCRIPTION_CODE_MISSING'].includes(d.code)
+      || (d.line === edge.line && ['APPLIES_TEST_MISSING', 'APPLIES_KIND'].includes(d.code)))).map(L.printDiagnostic);
+  return { ...check, test: tie.test, inForce: tie.inForce, faults };
+}
 
 /**
  * A record's margin. For the first four layers: {groups: [{layer, title, phrases: [{phrase, items}]}], notLinked};
- * an item is {id, name, mono, ties?} or {text} for a path. For a Discipline: {pack, applies, rules}.
+ * an item is {id, name, mono, checks?} or {text} for a path. A Discipline also has its Pack, where it applies and any rules.
  */
 export function marginOf(M, rec) {
-  if (rec.layer === 'discipline') {
-    const pack = rec.pack ? M.project.packs.find((p) => p.name === rec.pack) : null;
-    const rules = M.edges.filter((e) => e.verb === 'practice' && e.to === rec.id).map((e) => M.records.get(e.from)).filter(Boolean);
-    return { pack: pack ? { name: pack.name, version: pack.version } : rec.pack ? { name: rec.pack, version: null } : null,
-      applies: pack ? pack.applies : [], rules: [...new Map(rules.map((r) => [r.id, r])).values()].sort(byId).map(item) };
-  }
   const groups = new Map([...CORE, 'discipline'].map((l) => [l, new Map()]));
-  const add = (layer, phrase, other, tie) => {
+  const add = (layer, phrase, other, check) => {
     const g = groups.get(layer);
     if (!g.has(phrase)) g.set(phrase, new Map());
     const items = g.get(phrase);
-    if (!items.has(other.id)) items.set(other.id, { ...item(other), ties: [] });
-    if (tie) items.get(other.id).ties.push(tie);
+    if (!items.has(other.id)) items.set(other.id, { ...item(other), checks: [] });
+    if (check) items.get(other.id).checks.push(check);
   };
   for (const e of M.edges) {
     let other, phrase;
-    if (e.from === rec.id && e.to !== rec.id) { other = M.records.get(e.to); phrase = OUT[e.verb]; }
-    else if (e.to === rec.id && e.from !== rec.id) { other = M.records.get(e.from); phrase = IN[e.verb]; }
+    if (e.from === rec.id) { other = M.records.get(e.to); phrase = OUT[e.verb]; }
+    else if (e.to === rec.id) { other = M.records.get(e.from); phrase = IN[e.verb]; }
     if (!other || !phrase) continue;
-    let tie = null;
-    if (e.verb === 'applies' && e.from === rec.id) {
-      const r = rec.relations.find((x) => x.verb === 'applies' && x.line === e.line);
-      const missing = r && !r.inForce ? M.diagnostics.find((d) => d.file === rec.file && d.line === r.line && d.code === 'APPLIES_TEST_MISSING') : null;
-      tie = { slug: e.check.slice(e.check.lastIndexOf(':') + 1), check: e.check, test: r?.test ?? '', inForce: !!r?.inForce, missing: missing ? `${missing.code} ${missing.message}` : null };
-    }
-    add(other.layer, phrase, other, tie);
+    add(other.layer, phrase, other, e.check ? checkOfEdge(M, e) : null);
+  }
+  const order = (g) => [...g.entries()].sort((a, b) => PHRASES.indexOf(a[0]) - PHRASES.indexOf(b[0]))
+    .map(([phrase, items]) => ({ phrase, items: [...items.values()].sort((a, b) => L.byPath(a.sortKey, b.sortKey)) }));
+  if (rec.layer === 'discipline') {
+    const pack = rec.pack ? M.project.packs.find((p) => p.name === rec.pack) : null;
+    const descriptions = order(groups.get('description'));
+    return { pack: pack ? { name: pack.name, version: pack.version } : rec.pack ? { name: rec.pack, version: null } : null,
+      applies: pack ? pack.applies : [], rules: order(groups.get('blueprint')).flatMap((p) => p.items),
+      groups: descriptions.length ? [{ layer: 'description', title: SET.description, phrases: descriptions }] : [], notLinked: [] };
   }
   const whole = recordsOf(M, 'assurance').filter((a) => a.wholeProduct && a.id !== rec.id);
   const extra = { behavior: [], assurance: [], blueprint: [], description: [] };
@@ -221,8 +230,6 @@ export function marginOf(M, rec) {
     const above = foldersAbove(rec.place).map((p) => [...M.records.values()].find((r) => r.layer === 'description' && r.folder && r.place === p)).filter(Boolean);
     if (above.length) extra.description.push({ phrase: 'placed above it', items: above.map(item) });
   }
-  const order = (g) => [...g.entries()].sort((a, b) => PHRASES.indexOf(a[0]) - PHRASES.indexOf(b[0]))
-    .map(([phrase, items]) => ({ phrase, items: [...items.values()].sort((a, b) => L.byPath(a.sortKey, b.sortKey)) }));
   const out = CORE.map((layer) => ({ layer, title: SET[layer], phrases: [...order(groups.get(layer)), ...extra[layer]] }));
   if (groups.get('discipline').size) out.push({ layer: 'discipline', title: SET.discipline, phrases: order(groups.get('discipline')) });
   // Each line of the Relations section that is not linked, as written, with what Validate says of it; a line that is no
@@ -317,13 +324,18 @@ export function searchIndex(M) {
 /** Review's findings for the portal's Review page, read without the index. */
 export const reviewFor = (root, base) => L.reviewOf({ cwd: root, base, index: false });
 
-/** The kept reports, newest first, as Reports lists them, with those that cannot be read and the unkept forms counted. */
-export function reportsOf(root) {
+/** The paths and reasons for one Check, from the project already read for this request. */
+export const changeForCheck = (M, id, base) => L.changeForCheck(M, id, { base });
+
+/** Reports, newest first, optionally limited to those whose header lists one exact Check ID. */
+export function reportsOf(root, check) {
   const r = L.keptReports(root);
+  if (check) r.kept = r.kept.filter((k) => k.h.checks.includes(check));
   r.kept.sort((a, b) => (a.h.kept < b.h.kept ? 1 : a.h.kept > b.h.kept ? -1 : L.byPath(a.name, b.name)));
   return r;
 }
 
 /** Whether `dir` still holds the project's file, so that a page asked for after it is gone says so. */
 export const hasProject = (root) => fs.existsSync(path.join(root, 'intent/intent.json'));
+export { reportEntries } from '../../../library/src/reports.mjs';
 export { L };

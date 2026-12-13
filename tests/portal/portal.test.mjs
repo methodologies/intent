@@ -83,6 +83,11 @@ test('an export holds every page but Review and Reports, each link names a file 
   assert.equal(r.refusal, undefined);
   assert.equal(r.pages, 48);
   const files = new Set(Object.keys(snapshot(out)));
+  const home = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(home, /data-sets id="outline"/, 'the export has the same search fallback as a served project');
+  const css = fs.readFileSync(path.join(out, '_/sheet.css'), 'utf8');
+  assert.doesNotMatch(css, /\.opens::before/, 'a normal margin link must not promise a panel');
+  assert.match(css, /\.opens\[aria-expanded\]::before\s*\{[^}]*▸/, 'the disclosure mark belongs to the enabled control');
   for (const f of files) {
     if (!f.endsWith('.html')) continue;
     const body = fs.readFileSync(path.join(out, f), 'utf8');
@@ -139,8 +144,19 @@ test("a record's page holds the record as written, each Check in place with its 
     assert.match(b, /<main class="page" id="main">\n<div class="doc">\n<div class="row">/);
     assert.doesNotMatch(b, /data-opened/);
     const t = await get('description/tests.studio-spec-js/');
-    assert.equal((t.match(/<ul class="ties">/g) ?? []).length, 15);
-    assert.equal((t.slice(t.indexOf('<aside')).match(/<span class="slug">/g) ?? []).length, 21);
+    const description = fs.readFileSync(path.join(PAINT, 'intent/description/tests/studio.spec.js.md'), 'utf8');
+    const written = [...description.matchAll(/^- applies ([^,\n]+), (.+)$/gm)];
+    const targets = written.map(([, id, name]) => {
+      const [layer, record, slug] = id.split(':');
+      return `../../${layer}/${record}/#check-${slug} ${slug} ${name}`;
+    });
+    assert.ok(targets.some((target) => target.includes('#check-eyedropper-no-edit ')));
+    const ties = t.slice(t.indexOf('<aside class="margin"'));
+    const groups = [...ties.matchAll(/<ul class="ties">([\s\S]*?)<\/ul>/g)];
+    assert.equal(groups.length, new Set(written.map(([, id]) => id.slice(0, id.lastIndexOf(':')))).size);
+    const linked = groups.flatMap(([, group]) => [...group.matchAll(/<li><a href="([^"]+)">([\s\S]*?)<\/li>/g)]
+      .map(([, href, label]) => `${href} ${textOf(label).trim().replace(/\s+/g, ' ')}`));
+    assert.deepEqual(linked.sort(), targets.sort());
     const untied = await get('blueprint/one-plain-document-model-owns/');
     assert.match(untied, /<dt>Applied by<\/dt><dd><span class="red">test: none named yet<\/span><\/dd>/);
     const d = await get('discipline/test-strategy.malformed-input/');
@@ -213,7 +229,8 @@ test('the strip holds Gaps, Review and Reports, Home ends with the Disciplines, 
     const home = await get('');
     assert.match(home, /<nav class="places" aria-label="Pages"><a href="_\/gaps\/">Gaps<\/a><a href="_\/review\/">Review<\/a><a href="_\/reports\/">Reports<\/a><\/nav>/);
     // Home's sets, the Disciplines last, all inside the part Outline lays over a page.
-    const sets = home.slice(home.indexOf('<div class="sets" data-sets>'), home.indexOf('</main>'));
+    assert.match(home, /<div class="sets" data-sets id="outline">/, 'an unavailable search links directly to the sets');
+    const sets = home.slice(home.indexOf('<div class="sets" data-sets id="outline">'), home.indexOf('</main>'));
     assert.deepEqual([...sets.matchAll(/<section class="set" id="([a-z]+)">/g)].map((x) => x[1]), ['behaviors', 'assurances', 'blueprints', 'descriptions', 'disciplines']);
     const disciplines = sets.slice(sets.indexOf('<section class="set" id="disciplines">'));
     assert.match(disciplines, /<h2 class="cap">Disciplines<\/h2><p class="count says">15<\/p><p class="gloss says">how to build well, adopted from Packs<\/p>/);
@@ -377,7 +394,7 @@ test('Review draws what Review finds, and Reports each kept report as one agent 
     const page = await (await fetch(p.url + '_/review/')).text();
     assert.match(page, /Intent at [0-9a-f]{7} against the working tree: 1 record added, 0 removed, 1 changed\./);
     assert.match(page, /<span class="red">added<\/span> <span class="cap">Behavior<\/span> <a href="..\/..\/behavior\/snoozed-reminder-comes-back-once\/">/);
-    assert.match(page, /<li class="added">A snooze replaces a queue entry; it never sends.<\/li>/);
+    assert.match(page, /<li class="added">Snooze replaces the queue entry and leaves delivery to the scheduler\.<\/li>/);
     assert.match(page, /<code class="select">intent read behavior:snoozed-reminder-comes-back-once:once-after-ten-minutes<\/code>/);
   } finally { await p.close(); }
   const { cwd: reported } = codeWork();
@@ -432,7 +449,13 @@ test('intent portal serves until it is stopped, exports, and refuses what it mus
   assert.deepEqual(await running, { exitCode: 0, text: '' });
   const site = path.join(tempDir(), 'site');
   const r = await runCommand(['portal', '--export', site, REMINDERS], { cwd: REPO });
-  assert.deepEqual(r, { exitCode: 0, text: `Wrote the portal of reminders to ${site}: 18 pages.\n` });
+  // Sixteen records, including the folder that selects the sender Check, plus Home, Gaps and Help.
+  const pages = Object.keys(snapshot(site)).filter((name) => name.endsWith('index.html'));
+  assert.equal(pages.length, 19);
+  assert.deepEqual(r, { exitCode: 0, text: `Wrote the portal of reminders to ${site}: ${pages.length} pages.\n` });
+  const folder = fs.readFileSync(path.join(site, 'description/src/index.html'), 'utf8');
+  assert.ok(linksIn(folder).includes('../../blueprint/only-scheduler-fires-reminders/#check-no-second-sender'));
+  assert.ok(textOf(folder).replace(/\s+/g, ' ').includes('no-second-sender for **/*.js'));
   const refused = async (args, code) => { const x = await runCommand(['portal', ...args], { cwd: REPO }); assert.deepEqual([x.exitCode, x.text.split(' ')[1]], [2, code], args.join(' ')); };
   await refused(['missing-folder'], 'ARGS');
   await refused([REMINDERS, '--port', '70000'], 'ARGS');

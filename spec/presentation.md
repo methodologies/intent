@@ -1,49 +1,46 @@
 # Presentation
 
-Spells out [SPEC.md](SPEC.md) for how Intent is reached and how it answers: the command line
-`intent`, its arguments, options and exit codes, what `intent` alone and `--help` print, the form
-every answer takes, with its order, its counts, its closing limits and its bound, Guide, and the
-MCP server it runs. There is one command and one tool per operation, and two of each for Drift
-(`drift` and `stamp`), so sixteen commands and sixteen tools for the fifteen operations, and the
-commands `mcp` and `portal` besides. What each operation does, returns and writes is in the contract that
-owns it, with the lines of its answer; a command and its tool return the operation's text
-unchanged.
+The CLI and MCP server use the same operations and return the same text.
+Each of the sixteen tools has a command with the same name. Drift and
+Stamp have separate commands and tools. Two more commands, `mcp` and
+`portal`, start servers. The [operation contracts](project.md#operations)
+define what each operation reads, writes and returns.
 
-Each section says which lines of the model it spells out: `M<n>` is line n of
-[SPEC.md](SPEC.md). A section the model does not imply says so.
+In each citation, `M<n>` is line n of
+[SPEC.md](SPEC.md). Sections with additional rules identify them explicitly.
 
 <a id="command-line"></a>
 
 ## The command line
 
-From the model: M194–196.
+From the model: M260–263.
 
 ```text
 intent <command> [ARGUMENT]... [OPTION]...
 ```
 
-**Arguments and options.** After the command, an argument that begins with
-`--` is an option, unless it follows an argument that is exactly `--`, after
-which every argument is positional. An option takes its value as the next
-argument or after `=` in the same argument (`--base main` or `--base=main`).
-Options and positional arguments may come in any order. An unknown option, an
-option with no value, a repeated option that does not repeat, or the wrong
-number of positional arguments is refused with `ARGS`. Only `--code-root` and
-`--applies` repeat.
+**Arguments and options.** Mix options and positional arguments after
+the command. Treat arguments starting with `--` as options until a
+standalone `--`. All subsequent arguments are positional. Supply an
+option's value as the next argument or after `=` in the same argument,
+as in `--base main` or `--base=main`.
 
-**Help.** `--help` anywhere after a command prints that command's synopsis,
-what it does, its arguments and options, and its exit codes, and does nothing
-else. Its exit codes name, for 2, what that command refuses and nothing else:
-the reasons its operation's Refuses gives, in the contract that owns the operation, so `no intent/
-found` only for a command that needs a project. `intent --help` prints
-`Usage: intent <command> [ARGUMENT]... [OPTION]...` and an empty line; then
-the code-work flow, the lines of `intent` alone from `While writing code:`
-through the `how` line, and an empty line, so that an agent that asks for
-help first sees what to run before and after writing code; then every
-command, grouped as in the tables below: reading, code work, intent work and
-the servers, each command with one line on what it does; and ends with `Every
-command takes --help. Working on intent: intent guide.` Neither needs a
-project.
+Refuse with `ARGS` for an unknown option, a missing value, a repeated
+option other than `--code-root` or `--applies`, or an incorrect number of
+positional arguments. The `checks --list` flag accepts no value. Reject
+`--list=` even with an empty value. Reject `--list` with `--judge`.
+
+**Help.** With `--help` anywhere after a command, print only that
+command's synopsis, purpose, arguments, options and exit codes. For
+exit 2, list the refusals specific to that command, including `no
+intent/ found` only when the operation needs a project.
+
+For `intent --help`, print `Usage: intent <command> [ARGUMENT]... [OPTION]...`,
+a blank line, the lines of [the introduction](#intent-alone) from
+`While writing code:` through `how` and a blank line. Give each command
+a one-line description in the groups [below](#commands). End with
+`Run intent <command> --help for details. To maintain records, run intent guide.`
+Both help forms work outside a project.
 
 **Output.** Everything a command prints goes to standard output, refusals
 included, as UTF-8 with LF line endings and a final LF. Standard error is used
@@ -54,28 +51,29 @@ only when the program itself fails.
 | Code | Outcome | Meaning |
 | --- | --- | --- |
 | 0 | answer | it did what was asked |
-| 1 | findings | it ran, and what it found must be acted on: `validate` errors, a refused `report`, moves `follow` could not resolve |
-| 2 | refused | it could not run as asked: bad arguments, no `intent/` found, no way to tell where the change starts, or an input it must not act on |
-| 3 | none | the program itself failed: it printed nothing to standard output and why it failed to standard error; any command may end so |
+| 1 | findings | `validate` found errors, `report` found problems or `follow` could not resolve a move |
+| 2 | refused | the command could not proceed with the arguments, project, change or input supplied |
+| 3 | none | the program failed and wrote the reason to standard error only. Any command can fail this way. |
 
-A reading command never exits 1 or 2 because intent is broken.
+Record errors alone never cause a reading command to exit 1 or 2.
 
 <a id="intent-alone"></a>
 
 ### `intent` alone
 
-From the model: M162–167.
+From the model: M228–233.
 
-Prints exactly these lines and exits 0, with or without a project:
+Print these lines and exit 0. The final notice below depends on the project.
 
 ```text
-Intent holds this project's intent and the Checks derived from it.
+Intent helps you understand and shape the software you build with coding agents.
 While writing code:
-  before   intent fetch <words from your task> <paths you expect to touch>
-  after    intent checks          apply each Check, then fill the form it names
+  before   intent fetch <task words> <paths you expect to change>
+  inspect  intent checks --list    see which Checks apply without writing a form
+  after    intent checks           apply each Check and fill in the new form
            intent report <form>
   how      intent guide using
-Everything else: intent --help
+All commands: intent --help
 ```
 
 When no project is found from the working directory, it adds the line
@@ -85,13 +83,13 @@ When no project is found from the working directory, it adds the line
 
 ### The commands
 
-From the model: M175–196.
+From the model: M241–263.
 
 Reading, for both kinds of work:
 
 | Command | Operation | Arguments and options | Exits |
 | --- | --- | --- | --- |
-| `intent fetch [ARG]...` | Fetch | `ARG`: a path, an ID or words, any number; `--base REV`: where the change starts, used only with no `ARG`, and otherwise ignored, as the answer says; `--more TOKEN`: continue a bounded answer | 0, 2 |
+| `intent fetch [ARG]...` | Fetch | Mix paths, IDs and words. `--base REV` sets the base only without arguments. `--more TOKEN` continues an answer. | 0, 2 |
 | `intent search WORDS...` | Search | `WORDS`: one or more; `--more TOKEN` | 0, 2 |
 | `intent read ID...` | Read | `ID`: one or more record or Check IDs | 0, 2 |
 
@@ -99,7 +97,7 @@ Code work:
 
 | Command | Operation | Arguments and options | Exits |
 | --- | --- | --- | --- |
-| `intent checks [PATH]...` | Checks for a change | `PATH`: the changed paths, for when git cannot say; `--base REV`: where the change starts, used only with no `PATH`, and otherwise ignored, as the answer says; `--judge CHECK-ID`: print one Check's material for a judge, and write no form | 0, 2 |
+| `intent checks [PATH]...` | Checks for a change | Give explicit paths or let Git find them. `--base REV` applies only without paths. `--list` shows the selection and `--judge CHECK-ID` prepares a review. Neither writes a form. | 0, 2 |
 | `intent report [FORM]` | Report | `FORM`: a form's name or the path of its file | 0, 1, 2 |
 
 Intent work:
@@ -124,7 +122,7 @@ The servers:
 | Command | Arguments | Exits |
 | --- | --- | --- |
 | `intent mcp [DIR]` | `DIR`: the folder the server starts in; the working directory when absent | 0 when its input ends, 2 when `DIR` is not a folder |
-| `intent portal [DIR]` | `DIR`: the folder the project is found from; the working directory when absent; `--port PORT`: the port, a free one when absent or `0`; `--base REV`: the base the Review page compares with | 0 when it is stopped, 2 as [portal.md](portal.md#serving) says |
+| `intent portal [DIR]` | Find the project from `DIR` or the working directory. `--port PORT` defaults to a free port, as does `0`. `--base REV` sets the base for Review and Changed paths. | 0 when it is stopped, 2 as [portal.md](portal.md#serving) says |
 | `intent portal --export OUT [DIR]` | `OUT`: the folder the pages are written to | 0, 2 as [portal.md](portal.md#export) says |
 
 An unknown command is refused with `ARGS`, naming `intent --help`. A command
@@ -134,25 +132,21 @@ that needs a project and finds none is refused with `NO_PROJECT`.
 
 ## Answers
 
-From the model: M33–40, M154–158, M198–200.
+From the model: M21–28, M203–208, M265–267.
 
-An answer is text, one item per line inside labelled sections. A label is a
-line that is not indented; its items follow it, each indented two spaces, and
-the lines that belong to an item are indented further. A label that holds
-items ends with `:`, except the five labels of Fetch's list. The entries Fetch
-and Read give of whole records are the one exception to this form: each is
-set off by a line holding `---`, and its record's text is printed as written.
+**Layout.** Print labels flush left, with a trailing `:` except on the
+five Fetch group names. Indent each item two spaces and its details
+further. For whole records in Fetch and Read, use a line holding `---`
+as the separator and preserve the record's original text as specified
+by the operation.
 
-**The order of an answer.** An answer opens with one line that counts what it
-holds, and says nothing else. Its items follow, each with the reason it is
-there. After them, on lines of their own, it says what to do next, when there
-is something to do. It closes with its limits. No instruction comes before the
-items. An empty line stands between each of these parts and the next. An
-answer that reports what it wrote opens with that, in place of a count.
+**Order.** Open with the count alone or, for a write, the result of the
+write. Follow with the items and their reasons, any next actions, then
+the limits. Separate these parts with an empty line.
 
-**Counts.** A count is a number and a noun, and the noun is singular when the
-number is 1: `1 record`, `0 records`, `2 Checks`. A verb that follows a single
-count agrees with it: `1 Check bears`, `2 Checks bear`.
+**Counts.** Use the singular only for 1. Write `1 record`, `0 records`
+or `2 Checks`. Match the verb to a single count, as in `1 Check bears`
+and `2 Checks bear`.
 
 **Commands to run.** A command that an answer or a form gives to run is
 written so that a POSIX shell runs it as printed. Each value in it that
@@ -174,7 +168,8 @@ order and with exactly these labels:
   as `<id>: <source> <change>; ...`, and each Description of the answer that
   was never stamped, as `<id>: never read against its code`;
 - `Not covered:` what nothing in intent covers: `nothing explains <path>` and
-  `nothing explains <path>, which does not exist yet`, each only for a path
+  `nothing explains <path>, which does not exist yet` (for a change,
+  `<path> is missing from the working tree`), each only for a path
   that is a code root or under or above one (a path outside the code roots is
   listed under `Outside the code roots:` alone), `the word "<word>"
   matched nothing`, `"<word>" is too common a word to search`, `no record or
@@ -198,32 +193,29 @@ order and with exactly these labels:
   Drift), `Not listed:` (Gaps, Reports) or `Not judged:` (Review), with the
   items that operation gives.
 
-Each label is printed only when it has an item, except that Fetch and Search
-always print `Not searched:`. Each holds at most 20 items; past that, its last
-item is `and <n> more`, naming the command that lists them all when there is
-one.
+Omit empty groups except `Not searched:` in Fetch and Search. Each
+group shows at most 20 items. If there are more, use item 20 for
+`and <n> more` and name the command that lists them all if one exists.
 
-**The bound.** The answers of Fetch and Search are held to a bound of 28,000
-characters, counting every character of the text, each line's LF included.
-Their body is a list of entries, each printed whole or not at all. For Search
-an entry is a candidate. For Fetch an entry is a record given whole: its
-`---` line, its ID line and its text. Fetch's list, which names every record,
-is not an entry: it is always printed, and counts as part of the opening.
+**Size limit.** For Fetch and Search, count 28,000 characters including
+each LF. Keep each entry whole. In Search an entry is one candidate.
+In Fetch it includes the separator, ID line and record text. The
+initial Fetch list belongs to the opening. It names every record.
 
-Entries are printed in order from the first one not yet shown. That first
-entry is always printed whole, even when the answer then passes the bound, and
-so, in Fetch, is the entry of every Assurance that writes `bounds the whole
-product`; the bound decides for every other entry. Each of those is printed
-when the opening, the entries printed before it, the entry itself, the lines
-that close the answer and, when entries remain after it, the smallest tail of
-those remaining entries all fit within the bound. The lines that close the
-answer are the closing limits and, for Fetch, the two lines before them. The
-smallest tail is the tail's three header lines (the empty line, the line that
-says what is not shown and the command line) and, for Search, `  and <n>
-more`, naming every remaining entry and listing none by ID and title. When an
-entry is not printed, it and every entry after it go to the tail.
+1. Begin with the first entry still to show. Always print that entry.
+   In Fetch also print every Assurance with `bounds the whole product`.
+   These entries can take the answer over the limit.
+2. For each additional entry count the opening, preceding entries, this
+   entry and the closing lines. Include the smallest possible tail if
+   entries would remain. The closing lines are the limits and, in
+   Fetch, the two lines that precede them.
+3. Reserve three lines for a minimal tail (a blank line, the omission
+   notice and the command). In Search also reserve `  and <n> more`
+   counting all remaining entries.
+4. Stop at the first entry that would exceed the limit. It and every
+   subsequent entry belong to the tail.
 
-Search's tail:
+**Search tail**
 
 ```text
 
@@ -232,13 +224,11 @@ Not shown in full, past the 28000-character bound: <r> records with <c> Checks, 
   <id>  <title>
 ```
 
-It lists the remaining entries by ID and title, in order, each when the whole
-answer with it, and with `  and <n> more` for the entries after it when any
-remain, stays within the bound; the first that does not fit ends the list.
-When it does not list them all, it ends with `  and <n> more`, naming those it
-did not list.
+List remaining entries by ID and title in order. Include each while the
+answer still fits, allowing room for `  and <n> more` when entries
+remain. At the first that does not fit, end with that count.
 
-Fetch's tail lists nothing, since the list has named every record:
+**Fetch tail.** The initial list already names the records.
 
 ```text
 
@@ -246,64 +236,61 @@ Not given whole, past the 28000-character bound: <r> records, named in the list 
   intent fetch <the same arguments> --more <token>
 ```
 
-The lines that close the answer follow the tail. The command repeats the
-arguments as given, each written as Commands to run says.
+Print the closing lines after the tail. Repeat the original arguments
+using the command quoting rules above.
 
-**The token** is `<k>-<h>`: `k` is the number of entries before the first one
-not yet shown, in decimal, and `h` is the first 8 characters of `sha256` of the
-answer's entry IDs, in order, joined with LF. Given `--more <token>`, the
-operation computes the whole answer again and prints from entry `k + 1`; when
-`h` does not match the answer the same arguments now give, or `k` is 0 or not
-less than the number of entries `n`, it is refused with `MORE_STALE`, since the
-answer changed under the token. The continued answer has the same opening, with
-` Continuing from record <k + 1> of <n>.` added at the end of its last line
-(for Fetch the `Took` line), the same closing limits and bound, and its own
-tail. For Fetch, `k` counts the entries in the order they are printed in.
+**Continuation.** Write the token as `<k>-<h>`. Count the entries
+already printed in decimal (`k`). Hash the ordered list of entry IDs
+joined by LF using `sha256`. Use the first eight characters as `h`.
+In Fetch use the order of whole records.
 
-Every other answer is printed whole.
+On `--more <token>` recompute the answer. Refuse with `MORE_STALE`
+when the hash differs or the count falls outside `0 < k < n` for
+`n` entries. Otherwise begin at entry `k + 1`. Append
+` Continuing from record <k + 1> of <n>.` to the last line of the
+opening (the `Took` line in Fetch). Keep the same limits and bound.
+Compute the new tail from the remaining entries.
+
+Print every other answer in full.
 
 <a id="guide"></a>
 
 ## Guide
 
-From the model: M192.
+From the model: M258.
 
-**Takes** an optional topic. It needs no project.
+Guide accepts one optional topic. It works without a project, reads
+neither records nor changes and writes nothing.
 
 | Topic | Returns |
 | --- | --- |
-| none | `spec/OPERATING.md`, the page on working on intent |
-| `using` | `spec/USING.md`, the page on using it |
-| `principles`, `behavior`, `assurance`, `blueprint`, `description`, `discipline`, `checks`, `judge`, `keeping-true` | the page of that name in `base/` |
+| none | `spec/OPERATING.md` for writing and maintaining records |
+| `using` | `spec/USING.md` for working from records during code changes |
+| `principles`, `writing`, `behavior`, `assurance`, `blueprint`, `description`, `discipline`, `checks`, `judge`, `keeping-true` | the page of that name in `base/` |
 | `base` | `base/README.md`, which says which page to read for which work |
 | `spec` | the model page, `spec/SPEC.md` |
 | `spec/project`, `spec/records`, `spec/checks`, `spec/relations`, `spec/reports`, `spec/currency`, `spec/packs`, `spec/presentation`, `spec/portal` | the contract of that name in `spec/` |
 
-**Returns** the page as written, with each CR LF read as LF, and ending with an LF. An unknown
-topic is refused with `GUIDE_TOPIC`, listing the topics in the order of the table, and more than
-one topic with `ARGS`. The line under the refusal is `Run intent guide TOPIC with one of them, or
-intent guide for the page on working on intent.`
-
-**Writes** nothing. It needs no project and reads no intent and no change.
+Print the page as written, converting CR LF to LF and including a final
+LF. Refuse extra topics with `ARGS`. For `GUIDE_TOPIC` list the accepted
+topics in table order and end with `Run intent guide TOPIC with one of
+them, or intent guide to learn how to maintain records.`
 
 <a id="mcp"></a>
 
 ## The MCP server
 
-From the model: M194–196.
+From the model: M260–263.
 
 `intent mcp [DIR]` runs a Model Context Protocol server over standard input and
 output for the project found by walking up from `DIR`, or from the working
 directory. A host's configuration names that command, with `DIR` when the host
 starts servers in another folder.
 
-**Each call is one operation.** Each tool is a command of the same name; its
-parameters are the command's arguments and options; and its result's text is
-exactly what the command prints. The server keeps nothing between calls: each
-call finds the project again by walking up from the server's folder, reads
-the files through the index, and runs the operation once. Relative paths in a
-call resolve against the server's folder, as a command's resolve against the
-working directory. `more` continues an answer as `--more` does.
+**Calls.** Map each tool to the command of the same name. Return the
+command's text exactly. For each call, find the project afresh when
+needed, resolve paths from the server's folder and run the operation
+once. Use `more` as the CLI uses `--more`.
 
 <a id="protocol"></a>
 
@@ -342,73 +329,69 @@ open:
   results of `server/discover` and `tools/list` also hold `ttlMs` `3600000`
   and `cacheScope` `"public"`, since neither changes while the server runs.
 
-Both ways, `ping` returns an empty result; `tools/list` returns every tool in
-the order below, with no `nextCursor`; and `tools/call` runs one. A message
-that is not JSON is the error `-32700`, a message that is not a request
-`-32600`, an unknown method `-32601`, and params that are not an object, a
-`tools/call` with no `name` string and an unknown tool `-32602`. A failure of
-the server itself while answering a request is the error `-32603`, and the
-server goes on to the next message. The server sends no notification and makes
-no request of the client.
+Both modes support `ping` (empty result), `tools/list` (every tool
+in table order, no `nextCursor`) and `tools/call` (one operation).
+The server sends no notifications and makes no requests of the client.
 
-**A tool result** is `{"content": [{"type": "text", "text": <the command's
-output>}], "isError": <true when the command would exit 2>}`. A call whose
-arguments do not fit the tool's input schema is a result, not a protocol
-error: `isError` is `true` and its text is the `ARGS` refusal the command
-would print. An answer with findings, which the command ends with exit 1, has
-`isError` `false`; its text says what was found.
+| Protocol error | Cause |
+| --- | --- |
+| `-32700` | Invalid JSON |
+| `-32600` | Invalid request |
+| `-32601` | Unknown method |
+| `-32602` | Non-object params, missing or non-string tool name, or unknown tool |
+| `-32603` | Internal error while answering a request. Continue with the next message. |
+
+**Tool result.** Return `{"content": [{"type": "text", "text": <command output>}], "isError": <boolean>}`.
+Set `isError` to `true` for a refusal (CLI exit 2). Invalid tool
+arguments give this result with the command's `ARGS` refusal text.
+Findings (exit 1) have `isError` set to `false`. Read the text to see
+what requires action.
 
 <a id="tools"></a>
 
 ### The tools
 
-From the model: M194–196.
+From the model: M260–263.
 
-Every input schema is built the same way, so two servers give the same
-schemas: `{"type": "object", "properties": {...}, "additionalProperties":
-false}`, with `"required": [...]` only when a parameter is required, listing
-those in the order of the table. Each property is, by its kind in the table:
+Use the exact names and descriptions below. Omit `title` and
+`outputSchema`. Build input schemas as
+`{"type": "object", "properties": {...}, "additionalProperties": false}`.
+Add `"required": [...]` only for required parameters. Keep properties
+and required names in table order. Add neither `$schema` nor property
+descriptions.
 
-- a string: `{"type": "string"}`;
-- an array: `{"type": "array", "items": {"type": "string"}}`, with
-  `"minItems": 1` when the table says at least one.
-
-Properties are listed in the order of the table, and nothing else is added:
-no `$schema`, no `description` on a property. A tool's `name` and
-`description` are as below, its `title` is absent, and it has no
-`outputSchema`. Each element of an array is one argument as the command line
-would receive it; one element holding spaces is one argument.
+| Kind | Schema | Interpretation |
+| --- | --- | --- |
+| String | `{"type": "string"}` | One value |
+| Boolean | `{"type": "boolean"}` | True supplies the flag. False omits it. |
+| Array | `{"type": "array", "items": {"type": "string"}}` | Each element supplies one argument even with spaces. Add `"minItems": 1` where the table requires at least one. |
 
 | Tool | Parameters | Required | Description |
 | --- | --- | --- | --- |
-| `fetch` | `args` (array), `base` (string), `more` (string) | none | The intent bearing on paths, IDs or words, or on your change: each record and Check with why it is included, and what nothing covers. |
-| `search` | `words` (array, at least one), `more` (string) | `words` | Candidate records and Checks for words, with excerpts; lexical only. |
-| `read` | `ids` (array, at least one) | `ids` | Records or Checks, complete, with their relations both ways; for a Check, the question a judge of its strength asks. |
-| `checks` | `paths` (array), `base` (string), `judge` (string) | none | The Checks bearing on your change, how each is applied, and a report form to fill; with `judge`, one Check's material for a judge other than you. |
-| `report` | `form` (string) | none | Check a filled report form against its rules and the change, and keep it, or say why not. |
-| `start` | `codeRoot` (array) | none | Create intent/ in this folder, and list the code nobody explains. |
-| `create` | `layer` (string), `title` (string), `path` (string) | `layer` | Create a record with its ID and its layer's skeleton: a title for a Behavior, Assurance or Blueprint, a path for a Description. |
-| `validate` | none | none | Everything code can check in intent, each finding with its code, file and line. |
-| `review` | `base` (string) | none | What changed in intent since BASE, record by record and section by section, and what it affects. |
-| `gaps` | none | none | Code nobody explains, Behaviors and Assurances with no Check, Checks nothing applies, and Descriptions that relate to nothing. |
-| `drift` | `ids` (array) | none | What changed under each record since it was last read against its sources. |
-| `stamp` | `ids` (array, at least one) | `ids` | Record that each record was reread against its sources as they are now; nothing checks the reread. |
-| `follow` | none | none | Move Descriptions after code moves and update covered paths, from git. |
-| `reports` | `check`, `record`, `path`, `since` (strings) | none | The kept reports that match, each as one agent's account, with no totals. |
-| `adopt` | `dir` (string), `applies` (array) | `dir` | Copy a Pack release as released and record where it applies; on an update, what changed. |
-| `guide` | `topic` (string) | none | The page on working on intent; with a topic, the page on using it, one page of what agents lean on for a kind of work, the model page or a contract. |
+| `fetch` | `args` (array), `base` (string), `more` (string) | none | Find records and Checks for paths, IDs, words or the current change. Show why each record appears and which paths lack coverage. |
+| `search` | `words` (array, at least one), `more` (string) | `words` | Search titles, summaries, Claims and prose for words. Return ranked excerpts. |
+| `read` | `ids` (array, at least one) | `ids` | Read complete records or Checks and their direct connections. For a Check, include instructions for reviewing its strength. |
+| `checks` | `paths` (array), `base` (string), `judge` (string), `list` (boolean) | none | Select Checks for a change and explain how to apply them. Use list=true to inspect without writes, or pass a Check ID in judge for independent review. Otherwise create a fresh report form. |
+| `report` | `form` (string) | none | Check a completed form against the current selection. Keep a final report or explain what prevents submission. |
+| `start` | `codeRoot` (array) | none | Create intent/ in this folder and list code that needs a Description. |
+| `create` | `layer` (string), `title` (string), `path` (string) | `layer` | Create a record with its ID and initial sections. Supply a title for a Behavior, Assurance or Blueprint, or a path for a Description. |
+| `validate` | none | none | Check record structure, links, placements and Pack copies. Report each finding with its code, file and line. |
+| `review` | `base` (string) | none | Compare records and Checks with a Git base. Show affected records and Checks to reconsider. |
+| `gaps` | none | none | Find unexplained code, Behaviors and Assurances without Checks, Checks without a method or named test, and unconnected Descriptions. |
+| `drift` | `ids` (array) | none | Compare the stamp on each record with its current sources. |
+| `stamp` | `ids` (array, at least one) | `ids` | After rereading records against their sources, save the source hashes. Intent cannot verify the reread. |
+| `follow` | none | none | Use Git to move Descriptions and update covered paths after code moves. |
+| `reports` | `check`, `record`, `path`, `since` (strings) | none | Read kept reports by Check, record, path or date. Each report describes one change. |
+| `adopt` | `dir` (string), `applies` (array) | `dir` | Copy a local Pack release into the project and set its scope. On updates, show what changed. |
+| `guide` | `topic` (string) | none | Read the guide to maintaining intent. Choose using for code changes, writing for record prose, or a topic from Base or the specification. |
 
-No schema lists the values a parameter may take: a value the command refuses,
-such as an unknown `layer` or `topic`, gives the command's own refusal. Since
-`title` and `path` are both positional, a `create` call with `layer`
-`description` and a `title`, with `layer` `behavior`, `assurance` or
-`blueprint` and a `path`, or with a `title` or a `path` and no `layer`, is the
-`ARGS` refusal; any other `create` call is the command line its parameters
-give.
+Leave allowed values to the command. An unknown `layer` or `topic`
+receives the command's own refusal. Apply these mappings.
 
-The parameters map to the command line one to one: `args`, `words`, `ids` and
-`paths` are the positional arguments; `form`, `dir` and `topic` are the
-positional argument of their command; `create`'s `layer` is its first
-positional argument, and its `title` or `path`, as one argument, the second;
-`codeRoot` is `--code-root`; every other parameter is the option of its name,
-`reports`' `path` included, which is `--path`.
+- Pass `args`, `words`, `ids` and `paths` as positional arguments.
+  Pass `form`, `dir` and `topic` as single positional arguments.
+- For `create` pass `layer` first and the entire `title` or `path` second.
+  Refuse with `ARGS` for a title with `description`, a path with
+  `behavior`, `assurance` or `blueprint`, or either without a layer.
+- Map `codeRoot` to `--code-root`. Map remaining parameters to options
+  of the same name, including `path` to `--path` for `reports`.

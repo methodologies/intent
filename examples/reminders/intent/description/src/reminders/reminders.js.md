@@ -1,26 +1,47 @@
 ---
 {"id":"description:src.reminders.reminders-js"}
 ---
-# Setting a reminder, and dropping it when its todo is completed
+# Confirm a reminder after saving it
 
-`reminders.js` is what the screens call to set a reminder on a todo and to
-drop it when the todo is done.
+`setReminder` returns a confirmation only after the queue has saved
+the entry. `completeTodo` removes that entry, including a snoozed one.
 
 ## How it works
 
-`setReminder` adds the reminder's entry to the scheduler's queue and then
-returns what the screen shows: that the reminder is set. `completeTodo`
-removes the entry, so the reminder does not fire again, snoozed or not.
+The caller passes an unused reminder ID and a due time. `setReminder`
+calls `queue.add` and returns `shownAsSet: true` with the same ID.
+If the write throws, the error reaches the caller before that return.
 
 ## Why it is shaped this way
 
-The entry is added before anything is returned, so the app never shows a
-reminder as set that is not in the store.
+Showing success before saving would let a crash lose a reminder the
+person had every reason to expect.
 
 ## What callers rely on
 
-- When `setReminder` returns, the reminder is in the store. When it throws,
-  nothing was added, and the screen must not show the reminder as set.
+On success the store holds the reminder. On a failed write the caller
+gets the error, the new entry is absent and the saved entries survive.
+The screen must leave the reminder unconfirmed.
+
+### Check failed-write-never-confirms
+
+**Claim.** If the store refuses the next write for lack of space,
+`setReminder` raises that failure and leaves the saved reminders intact.
+
+**Holds when.** The caller sees the write error. Reopening the store
+finds the same earlier entries and no new reminder.
+
+**Fails when.** A helper catches the failure and returns normally,
+an earlier entry disappears, or the rejected reminder appears.
+
+**Evidence.** Save A, record its entry, then try setting B with a
+store that refuses writes. Catch the error at the caller. Read both
+IDs from the original store in a new app instance.
+
+**Limits.** This injects a failed write. It leaves recovery from an
+interrupted write and the screen's error message unexamined.
+
+**Applied by.** test
 
 ## Relations
 
@@ -31,6 +52,6 @@ reminder as set that is not in the store.
 ## Read against
 
 - src/reminders/reminders.js sha256:1b105d95885aedd6
-- behavior:reminder-fires-time-once-even sha256:c1e3e1cc449ad34d
-- assurance:no-reminder-shown-set-ever-lost sha256:22886c42f99a4373
-- blueprint:only-scheduler-fires-reminders sha256:6b99758ea954c830
+- behavior:reminder-fires-time-once-even sha256:586bb83321dc3be1
+- assurance:no-reminder-shown-set-ever-lost sha256:caa71d4ad70a959e
+- blueprint:only-scheduler-fires-reminders sha256:72e64abfec7a238e

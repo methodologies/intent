@@ -1,20 +1,73 @@
 # Checks
 
-Spells out [SPEC.md](SPEC.md) for a Check: the block it is written as, its six fields, its ID
-and its hash. How a test is tied to a Check is the `applies` relation, in
-[relations.md §relations-section](relations.md#relations-section), and when that relation is in
-force is in [relations.md §model-edges](relations.md#model-edges). This contract also owns how
-an answer says a Check is applied, and what each of a Check's two judges is given: the judge of
-its strength, by Read, and the judge of a change against it, by Checks for a change.
+A Check states a claim that an observation can refute. Its block
+defines the claim, the mistakes that matter and the method of application.
+Read supplies a reviewer with the material to judge its strength. Checks
+for a change supplies the material to judge one change against it. The
+[Relations contract](relations.md#model-edges) defines the test tie.
 
-Each section says which lines of the model it spells out: `M<n>` is line n of
-[SPEC.md](SPEC.md). A section the model does not imply says so.
+In each citation, `M<n>` is line n of
+[SPEC.md](SPEC.md). Sections with additional rules identify them explicitly.
 
 <a id="check-block"></a>
 
 ## A Check block
 
-From the model: M78–81, M83–95.
+From the model: M90–94, M96–108, M110–118.
+
+A Check belongs in the section of a record that supplies its claim.
+The record says what matters. The Check says how a change could break it.
+The [report](reports.md#results) says what someone observed on one change.
+
+| Field | What it tells the next agent | Required by the reader |
+| --- | --- | --- |
+| Claim | What must be true, and in which case | Yes |
+| Holds when | What establishes the claim and where the expected result comes from, independently of the implementation | No |
+| Fails when | Which mistakes would refute it | Yes |
+| Evidence | What to do or inspect and where to observe the result | No |
+| Limits | What that observation leaves open | No |
+| Applied by | The declared method, `test` (even if unwritten), `judgment` or `none yet` | Yes |
+
+Here is the Check from the [example Behavior](records.md#record-file)
+with all six fields. The Behavior supplies the deadline and count. Three
+starts are a choice of evidence. They give a repeatable way to expose a
+failure without putting an expiry on the promise.
+
+```markdown
+### Check fires-once
+
+**Claim.** A missed reminder waits for restart, appears once with the late
+mark by the first list display and stays silent on later starts.
+
+**Holds when.** For each missed reminder the user sees one late notification
+from restart through the first list display and none outside that interval,
+as Outcome requires.
+
+**Fails when.** A reminder arrives before restart, has not arrived by that
+display, lacks the late mark or appears more than once.
+
+**Evidence.** Set A for 09:00 and B for 09:10. Close the app at 08:55.
+Start it at 09:20, 09:25 and 09:30, closing it between starts and retaining
+all writes. From 08:55 through 09:35 record each notification outside the
+app, its reminder, time and late mark, and the order of arrivals relative
+to each start and first list display.
+
+**Limits.** This sequence examines two missed reminders and two further
+starts. It leaves later repeats and delivery during continuous use unexamined.
+
+**Applied by.** test
+```
+
+Reading the fields establishes their form. A [judge of strength](#judge-of-strength)
+asks whether the stated evidence can distinguish the mistakes from a
+permitted implementation. A [judge of a change](#judge-of-a-change)
+examines a particular change when the method is judgment.
+
+<a id="reading-a-block"></a>
+
+### How a Check block is read
+
+From the model: M90–94, M96–103, M105–108.
 
 A Check heading is a level-3 heading whose text is `Check` or begins with
 `Check` followed by white space. The text after `Check`, trimmed, is the
@@ -22,24 +75,27 @@ Check's slug. A Check block is the Check heading and the lines after it, up to t
 next heading of any level or the end of the file. Fences do not open inside a
 Check block.
 
-These headings are `CHECK_HEADING` and their blocks are read as Check blocks
-whose Check is not read; a level-2 one still starts a section:
+Report `CHECK_HEADING` for either of the following. Read each as a
+block boundary and skip the Check. A level-2 heading still starts a
+section with its full text. That section includes the lines after
+the skipped block.
 
-- a level-3 heading whose text, lowercased, is `check` or begins with
-  `check` followed by white space, and that is not a Check heading;
-- a level-2, 4, 5 or 6 heading whose text is `Check` written exactly, white
-  space, and text that matches the slug's pattern below. A level-2 one starts
-  a section named by its whole text, which holds the lines after its block.
+- A level-3 heading would qualify if the reader ignored the case of
+  `Check`, but fails the exact spelling.
+- A heading of level 2, 4, 5 or 6 contains exactly `Check`, white space
+  and a valid slug.
 
-`CHECK_HEADING` is checked before the rules below.
+Test for `CHECK_HEADING` before the following rules.
 
-The slug is lower-case ASCII letters and digits in words joined by single
-hyphens: `^[a-z0-9]+(-[a-z0-9]+)*$`. These are checked in this order, and only
-the first that is broken is reported: a Check heading inside the Relations or
-Read against section is `CHECK_PLACE`; a slug that is missing or breaks the
-pattern is `CHECK_SLUG`; a slug used by an earlier Check of the same record
-that is read is `CHECK_SLUG_REPEATED`. In these cases and for `CHECK_HEADING`
-the Check is not read and no other rule is checked on its block's lines.
+A slug consists of words of lowercase ASCII letters or digits separated
+by single hyphens. Its pattern is `^[a-z0-9]+(-[a-z0-9]+)*$`.
+
+Stop at the first failure in this order. Skip the Check and its fields.
+
+1. A Check in Relations or Read against gives `CHECK_PLACE`.
+2. A missing or malformed slug gives `CHECK_SLUG`.
+3. A slug already used by a Check read in this record gives
+   `CHECK_SLUG_REPEATED`.
 
 In the Relations and Read against sections, the block of a Check heading
 holds only the field lines after it, blank lines, and the lines that continue
@@ -54,147 +110,128 @@ comes before it. The six labels are `Claim`, `Holds when`, `Fails when`,
 `Evidence`, `Limits` and `Applied by`, written exactly `**Claim.**`,
 `**Holds when.**`, `**Fails when.**`, `**Evidence.**`, `**Limits.**` and
 `**Applied by.**`. A field's value may run over several lines, and an empty
-line may stand between two fields:
+line may stand between two fields.
 
-```markdown
-### Check on-time
+**Reading field lines.** Process the lines after the heading in order.
 
-**Claim.** A reminder notifies at the moment it was set for, or as soon as the
-app next starts if it was closed at that moment.
+1. Skip a blank line. It ends a continuation or a run of unrecognized
+   text.
+2. For a field line, trim the label's spaces and compare it to the six
+   labels ignoring case. Read a matching field. If its spelling,
+   capitalization, internal padding or punctuation differs from the
+   exact form, also report `CHECK_LABEL_FORM`.
+3. Treat a field line with any other label as an unknown field.
+4. A nonblank line immediately after a field or continuation continues
+   that field. Append its trimmed text after one space, then trim the
+   result. This produces one paragraph. Ignore continuations of unknown
+   fields without further diagnostics.
+5. For any other run of consecutive lines, report `CHECK_TEXT` once
+   on the first line. Skip the run.
 
-**Holds when.** A reminder that fell due while the app was closed notifies
-within a few seconds of the next start, marked "late". The moment comes from
-the Behavior.
+**Checking the block.** Fields can occur in any order. Resolve repeats
+and empty values before matching unknown labels.
 
-**Fails when.** It notifies before that moment, or more than a few seconds
-after it while the app runs.
+- Keep the first occurrence. Report `CHECK_FIELD_REPEATED` on each
+  later one and skip its value and continuations. `CHECK_LABEL_FORM`
+  still applies to a repeat. `CHECK_FIELD_EMPTY` does not.
+- An empty value gives `CHECK_FIELD_EMPTY` on its field line. Count the
+  field as present and skip further checks on its value.
+- Report `CHECK_FIELD_UNKNOWN` on each unknown field in file order.
+  Compare first words ignoring case. Choose the first matching label
+  that is absent and still unmatched, in the sequence Claim, Fails when,
+  Holds when, Evidence, Limits, Applied by. If no first word matches
+  and exactly one required field is absent and unmatched, choose it.
+  A match suppresses a missing-field finding. Never use the unknown
+  field's value.
+- Claim, Fails when and Applied by are required. Report
+  `CHECK_FIELD_MISSING` at the heading for each absent, unmatched
+  required field.
+- For Applied by, remove one final period, trim, lowercase and collapse
+  each run of white space to one space. Accept `test`, `judgment` and
+  `none yet`. Any other nonempty input gives `CHECK_APPLIED_BY` at its
+  field line and leaves the method unspecified. Missing or empty input
+  leaves it unspecified without this additional diagnostic.
 
-**Evidence.** A test that sets a reminder, moves the clock to its moment and
-past it, and reads the time of the notification.
-
-**Limits.** Says nothing about a phone that delays notifications itself.
-
-**Applied by.** test
-```
-
-Each line of a Check block after its heading is read in turn:
-
-1. A blank line is skipped, and ends any continuation and any run of text
-   under rules 4 and 5.
-2. A field line whose label, lowercased and with its spaces trimmed, equals one
-   of the six labels lowercased is that field. When its form differs from the
-   exact form in any way (the case of the label, a `:`, a period outside the
-   bold or missing, a space inside the bold) it is `CHECK_LABEL_FORM` and the
-   field is still read.
-3. A field line whose label is none of the six is an unknown field (see
-   below).
-4. A nonblank line directly after a field line, or after a line read under
-   this rule, continues that field line: the line, trimmed, is appended to
-   its value after one space, and the value is trimmed again. A field's value
-   is so one paragraph, however many lines it is written on, and the blank
-   line after it ends it. A line that continues an unknown field adds nothing
-   and no diagnostic.
-5. Any other line is `CHECK_TEXT`. A run of consecutive such lines is reported
-   once, at its first line, and is not read.
-
-When the block has been read:
-
-- A field that appears again is `CHECK_FIELD_REPEATED`, at the later line; the
-  first value is kept, and the later one, with its continuation, is not read.
-  `CHECK_LABEL_FORM` still applies to the later line; `CHECK_FIELD_EMPTY`
-  does not.
-- A field whose value is empty is `CHECK_FIELD_EMPTY`, at its line, and no
-  other rule is checked on its value. The field counts as present.
-- Each unknown field, in the order of its lines, is `CHECK_FIELD_UNKNOWN` at
-  its line, and is matched to the field it most likely stands for: the first
-  field, in the order Claim, Fails when, Holds when, Evidence, Limits,
-  Applied by, that is neither present nor matched to an earlier unknown field, and whose label's
-  first word equals the unknown label's first word, both lowercased; or else,
-  when exactly one of Claim, Fails when and Applied by is neither present nor
-  matched, that one. A matched field is no longer missing, and its value is
-  not taken from the unknown field.
-- Claim, Fails when and Applied by are required. Each that is neither present
-  nor matched is `CHECK_FIELD_MISSING`, at the Check heading.
-- The value of Applied by is read after removing one full stop at its end,
-  trimming, lowercasing and replacing each run of white space by one space. It
-  is `test`, `judgment` or `none yet`; anything else is `CHECK_APPLIED_BY`, at
-  its line, and the Check is then read as stating no way of being applied. An
-  Applied by that is missing or empty also states no way, with no
-  `CHECK_APPLIED_BY`.
-
-A Check that is read has an ID, its record's ID, a colon and its slug, and a
-claim, a holds when, a fails when, an evidence and a limits, each empty when
-absent, and how it is applied (`test`, `judgment`, `none yet`, or none when it
-states no valid one), each as read. The Holds when, Evidence and Limits fields
-are optional. The fields may come in any order.
-
-Wherever an answer or a form prints a Check's fields, it prints them in the
-order claim, holds when, fails when, evidence, limits, each on a line of its
-own, and leaves out a holds when, an evidence or a limits that is empty.
+**Result.** The ID is `<record id>:<slug>`. Store the five text values as
+read, using the empty string for an absent field, and the declared method
+if valid. Answer and form displays give Claim, Holds when, Fails when,
+Evidence and Limits in that order on separate lines. Omit empty optional
+fields (Holds when, Evidence and Limits).
 
 <a id="hash"></a>
 
 ## The Check hash
 
-From the model: M237–240.
+From the model: M93–94, M311–316.
 
-**The Check hash** is `short` of the Check's claim, an LF, its fails when, an
-LF, and its holds when (empty when absent), each as read. When its evidence or
-its limits is not empty, that text is followed by an LF, its evidence, an LF,
-and its limits, so a Check with neither keeps the hash it had before it could
-hold them.
+The ID identifies a Check across edits. The hash lets a [stamp](currency.md#stamps)
+detect changes to the words a test was read against. Editing **Fails when**
+can change the hash while keeping the ID. Editing **Applied by** alone
+leaves this hash unchanged.
 
-`short` is defined in [project.md §text](project.md#text).
+Compute the hash with [`short`](project.md#text). Join the values of
+Claim, Fails when and Holds when, in that order, with LF. If Evidence
+or Limits has a value, append both fields in that order using the same
+separator. Include the empty string for any missing value in the
+selected sequence. An empty final value therefore leaves a final LF.
 
 <a id="how-applied"></a>
 
 ## How a Check is applied
 
-From the model: M97–101.
+From the model: M110–114.
 
-A Check's **kind** is `test` when an `applies` on it is in force or it states
-`test`, and otherwise what it states: `judgment`, `none yet`, or `not stated`
-when it states no valid way.
+A Check's **kind** is what its author declared in Applied by, or
+`not stated` when it states no valid way. A test tied to a judgment Check
+may give the judge evidence. The judge is still needed. The same conflict
+on `none yet` leaves the Check unapplied.
 
-Wherever an answer says how a Check is applied, it says `test: <path> "<test
-name>"` for each `applies` in force, joined with `; `; and, when none is in
-force, `test: none named yet` for a Check that states `test`, and otherwise
-its kind.
+Print each active tie as `test: <path> "<test name>"`, joining multiple
+ties with `; `. With no active tie, print `test: none named yet` for a
+Check declaring `test`. Otherwise print the kind.
 
 <a id="judge-of-strength"></a>
 
-## What a judge of a Check's strength is given
+## Reviewing the strength of a Check
 
-From the model: M94–95, M179.
+From the model: M105–108, M122–150, M245.
 
-Read, given the ID of a Check, returns for it, in this order:
+Read returns these parts in order for a Check ID.
 
 1. The line `<check id>, in <record id>  <title>  (<file>:<line of its
    heading>)`.
 2. Its fields, each indented two spaces, as `  claim: `, `  holds when: `,
    `  fails when: `, `  evidence: ` and `  limits: `, then `  applied by: ` and
    how it is applied.
-3. These lines, the first not indented and the others indented two spaces:
+3. `  protects: <section>`, the last prose section begun before the Check,
+   or `(before the first section)`. If two prose headings have that
+   name, append ` (section <n>)`, numbering all prose headings from 1.
+   Use the same label in Read, Checks and the change judge's material.
+   This label is for display. The report basis keeps the name and number
+   separately. Then these lines, the first not indented and the others
+   indented two spaces:
 
    ```text
-   To judge this Check's strength, give a judge other than its writer this Check and the record below, and nothing else. For the judge:
-   The question is one: what unacceptable implementation could still pass this Check?
-   Read the record first, and say what it requires. The Check is judged against the record, never against itself.
-   Think of a wrong program that a competent agent might really write, and hold the Check's own words against it. Start with the usual ones: it refuses everything; it returns a constant; it reports success and does nothing; it keeps everything in memory; it meets a number by doing less; it reaches the result by going round the agreed structure.
-   Where the Check's words fail the wrong program, name the words. Where none do, that is a finding: say what change to the Check would fail it, and what would still be left unexamined.
-   Name a right program the Check would fail, too: that is a false alarm.
-   Do not rewrite the record, and do not conclude that the Check is sufficient: say which wrong programs you tried.
+   Give only this Check and its record to a reader who did not write the Check.
+   Find a plausible implementation that breaks the decision but passes the Check.
+   Start with the protected section. Quote the words that justify each demand. A related record can expose a question. It cannot add a requirement.
+   Name the independent source of each expectation. Say what to observe, where and for how long.
+   Try a refusal, a constant answer, success without an effect, state kept only in memory, a target met by doing less or a shortcut around an agreed structure.
+   For each case, identify the words that catch it. If it escapes, suggest a change to the Check and state what that change still leaves open.
+   Try a permitted implementation close to the boundary. Identify any demand that would reject it.
+   Consider a new file that could violate the rule without selecting this Check and a named test that could miss the failure. State what you cannot tell from the material.
+   Report the cases you tried and your findings. Leave the record intact. A search that finds no counterexample cannot prove sufficiency.
    ```
 4. `The record that holds it, complete:` and the record, as Read gives a
    record ([relations.md §read](relations.md#read)).
 
 <a id="judge-of-a-change"></a>
 
-## What a judge of a Check against a change is given
+## Judging a change against a Check
 
-From the model: M100, M180.
+From the model: M113, M145–150, M219–224, M246.
 
-Checks for a change with `--judge CHECK-ID` returns, in this order:
+`intent checks --judge CHECK-ID` returns these parts in order.
 
 1. The line `For a judge of <check id>, other than the author of the change.
    Give the judge everything below, and the change, and nothing else.`
@@ -202,27 +239,36 @@ Checks for a change with `--judge CHECK-ID` returns, in this order:
    two spaces more than shown:
 
    ```text
-   You were handed this because the author of the change cannot judge it: an author sees what they meant to write.
-   Decide from what is below and from the change itself. An account of the change written by its author is not the change.
-   Read the claim, then what it fails when: those are the things to look for.
-   Read the whole change against them, and the code around the changed lines where the claim reaches further than the change.
-   Answer one of three, and say what you looked at:
-     held: what you examined, and why none of the failures is there.
-     failed: the place, and which failure it is.
-     did not decide: what you would need to see.
-   A judge who could not tell has not approved. Never round "did not decide" to held because nothing looked wrong, or to failed because you were unsure.
-   If the Check itself looks wrong, decide the change against it as it is written, and say what looked wrong separately.
+   Judge this change independently. Use the Check, its record and the change itself.
+   Read the Claim and Fails when. Identify the decision that each failure would violate.
+   Read the whole change, including new files and paths outside the selection. Trace callers and effects beyond changed lines where the claim requires it.
+   Try a failure and an allowed case. Name the observation that separates them and any missing evidence.
+   Give one result and identify what you examined.
+     held: show how the evidence establishes the claim for the case.
+     failed: identify the failure and where you observed it.
+     did not decide: name the evidence needed to decide.
+   Missing evidence alone establishes neither success nor failure.
+   Apply the Check as written. Report any defect in the Check separately.
    ```
 3. An empty line, the label `The Check:`, its ID indented two spaces, its
    fields indented four, and `    applied by: ` and how it is applied.
 4. An empty line, the label `What it protects:`, the record's line `  <id>
    <title>  (<file>)`, its summary indented two spaces, and the text its
-   meaning hash covers, indented four.
-5. An empty line, the label `The change it bears on:`, the paths it bears on,
-   each indented two spaces, and the command that shows them: `  git -C <root>
-   diff <base> -- <paths>` for a change from git, followed, when some of them
-   are paths git does not track, by `  not tracked by git, so read them as they
-   are: <paths>`; or `  the paths were given; read them as they are now` for
-   a given change.
-6. An empty line and the line `The author writes your decision in the report,
-   and who made it.`
+   meaning hash covers, indented four. Name its protected section. Include
+   [the written connections](relations.md#read) for this Check.
+5. `The change it bears on:` lists the paths that brought this Check,
+   including any matching folder rule. `The whole change:` gives every
+   supplied or discovered path once, even ones with no relation to the
+   Check. Each list is in path order. Given paths carry no claim about the
+   earlier code. For Git, give both commands with the full base commit:
+
+   ```text
+   git --literal-pathspecs -C <root> diff --relative <base> -- <paths that brought the Check>
+   git -C <root> diff --relative <base>
+   ```
+
+   Quote as [Commands to run](presentation.md#answers) requires. Suppress
+   conflicting Git pathspec settings for the focused command. Identify all
+   untracked files in the change separately so the judge also reads them.
+6. An empty line and the line `The author records your decision and
+   your name in the report.`

@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""An independent reader of Intent's files, written from the format contract as
-it stood in one file, spec/FORMAT.md, and the fixture set in spec/fixtures/
-alone. Those rules are now in the contracts of spec/, by subject. Since then it
-has been changed with the contracts by the agent that changes the Library (the
-six fields of a Check and its hash, from checks.md), so it is a second
-implementation of them, and no longer an independent reading. Python 3
-standard library only.
+"""Read Intent files with the Python 3 standard library.
+
+Compare this implementation with the JavaScript Library on the same input.
+The two share maintainers. Agreement detects differences in implementation
+but cannot establish an independent interpretation of the contracts.
 
     reader.py record FILE [--label NAME]        one record file, outside any project
     reader.py project-file FILE [--root-name N] one intent/intent.json, read on its own
@@ -15,10 +13,7 @@ standard library only.
     reader.py ids FILE                          ID-making cases (fixture shape), with `id` filled
     reader.py PATH                              the kind guessed from PATH
 
-It prints one JSON object on standard output. Comments marked `FORMAT:<line>`
-name the line of that file a rule came from; `DECIDED:` marks a place where
-it was silent or ambiguous and this reader chose, with the fixture that
-decided it when one did.
+Each command prints one JSON object. Section references are relative to spec/.
 """
 
 import bisect
@@ -31,9 +26,9 @@ import subprocess
 import sys
 import unicodedata
 
-# ---------------------------------------------------------------- text (FORMAT:17-52)
+# Text (project.md#text)
 
-WS = ' \t'  # FORMAT:22 white space is space and tab only
+WS = ' \t'  # Space and tab count as white space.
 _ASCII_LOWER = {c: c + 32 for c in range(ord('A'), ord('Z') + 1)}
 
 
@@ -45,7 +40,7 @@ def rtrim(s):
     return s.rstrip(WS)
 
 
-def lower(s):  # FORMAT:27 ASCII letters only
+def lower(s):  # Fold only ASCII letters.
     return s.translate(_ASCII_LOWER)
 
 
@@ -57,7 +52,7 @@ def sha256_hex(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def short(b):  # FORMAT:48
+def short(b):
     return sha256_hex(b)[:16]
 
 
@@ -72,11 +67,11 @@ def decode(data):
         return None
 
 
-def strip_bom(text):  # FORMAT:36 record files and report forms only
+def strip_bom(text):  # Only records and report forms allow a byte order mark.
     return text[1:] if text.startswith('﻿') else text
 
 
-def split_lines(text):  # FORMAT:41-44
+def split_lines(text):
     parts = text.split('\n')
     last = parts.pop()  # what follows the final LF ('' when the text ends with one)
     lines = [p[:-1] if p.endswith('\r') else p for p in parts]
@@ -87,7 +82,7 @@ def split_lines(text):  # FORMAT:41-44
 
 WS_RUN = re.compile(r'[ \t]+')
 
-# ---------------------------------------------------------------- JSON (FORMAT:51)
+# JSON (project.md#text)
 
 
 class JSONError(Exception):
@@ -163,7 +158,7 @@ class _JSONParser:
                 raise JSONError('member name expected')
             nln = self.line(self.i)
             name = self.string()
-            if name in names:  # FORMAT:51-52 a repeated member name is not valid JSON
+            if name in names:  # Reject repeated member names.
                 raise JSONError('repeated member')
             names.add(name)
             self.ws()
@@ -266,7 +261,7 @@ def to_py(node):
 # ---------------------------------------------------------------- paths, IDs, globs
 
 
-def is_project_path(s):  # FORMAT:56-61
+def is_project_path(s):  # project.md#paths
     if not isinstance(s, str) or s == '' or s.startswith('/') or s.endswith('/'):
         return False
     if '\\' in s or any(ord(c) <= 0x1F or ord(c) == 0x7F for c in s):
@@ -279,23 +274,23 @@ def under_intent(p):
 
 
 LAYERS = ('behavior', 'assurance', 'blueprint', 'description', 'discipline')
-NAME_RE = re.compile(r'[a-z0-9_](?:[a-z0-9._-]*[a-z0-9_])?')          # FORMAT:545
-SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')                       # FORMAT:336
-DISCIPLINE_NAME_RE = re.compile(r'[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?')   # FORMAT:611
-PACK_NAME_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')                  # FORMAT:721
-PACK_VERSION_RE = re.compile(r'[0-9A-Za-z][0-9A-Za-z.+-]*')             # FORMAT:722
-FINGERPRINT_RE = re.compile(r'sha256:[0-9a-f]{64}')                     # FORMAT:147
+NAME_RE = re.compile(r'[a-z0-9_](?:[a-z0-9._-]*[a-z0-9_])?')
+SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+DISCIPLINE_NAME_RE = re.compile(r'[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?')
+PACK_NAME_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+PACK_VERSION_RE = re.compile(r'[0-9A-Za-z][0-9A-Za-z.+-]*')
+FINGERPRINT_RE = re.compile(r'sha256:[0-9a-f]{64}')
 HASH16_RE = re.compile(r'[0-9a-f]{16}')
 
 
-def is_record_id(s):  # FORMAT:541-545
+def is_record_id(s):  # records.md#ids
     if not isinstance(s, str):
         return False
     parts = s.split(':')
     return len(parts) == 2 and parts[0] in LAYERS and NAME_RE.fullmatch(parts[1]) is not None
 
 
-def is_check_id(s):  # FORMAT:547
+def is_check_id(s):
     if not isinstance(s, str):
         return False
     parts = s.split(':')
@@ -303,7 +298,7 @@ def is_check_id(s):  # FORMAT:547
             and SLUG_RE.fullmatch(parts[2]) is not None)
 
 
-def discipline_names_pack(rid, pack):  # FORMAT:609-612
+def discipline_names_pack(rid, pack):  # records.md#discipline-copies
     if not rid.startswith('discipline:'):
         return False
     name = rid[len('discipline:'):]
@@ -311,14 +306,14 @@ def discipline_names_pack(rid, pack):  # FORMAT:609-612
     return dot == '.' and head == pack and DISCIPLINE_NAME_RE.fullmatch(rest) is not None
 
 
-def is_glob(g):  # FORMAT:194-200
+def is_glob(g):  # project.md#globs
     if not is_project_path(g):
         return False
-    # DECIDED: a component such as `***` "holds ** and anything else" (FORMAT:199), so it is invalid.
+    # A double star must occupy the entire component.
     return all(c == '**' or '**' not in c for c in g.split('/'))
 
 
-# ---------------------------------------------------------------- diagnostics (FORMAT:919-1027)
+# Diagnostics (project.md#diagnostics)
 
 WARNINGS = {'FILE_UNEXPECTED', 'CODE_ROOT_MISSING', 'CODE_ROOTS_EMPTY', 'PACK_APPLIES_EMPTY',
             'RELATION_REPEATED', 'APPLIES_KIND', 'RELATION_BOTH_SIDES'}
@@ -331,13 +326,13 @@ def diag(code, file, line, **extra):
     return d
 
 
-def sort_diags(ds):  # FORMAT:935-936
+def sort_diags(ds):
     return sorted(ds, key=lambda d: (d['file'], 0 if d['line'] is None else 1, d['line'] or 0, d['code']))
 
 
-# ---------------------------------------------------------------- line forms (FORMAT:238-254)
+# Headings and fences (records.md#line-forms)
 
-def parse_heading(line):  # FORMAT:240-245
+def parse_heading(line):
     n = 0
     while n < len(line) and line[n] == '#':
         n += 1
@@ -348,7 +343,7 @@ def parse_heading(line):  # FORMAT:240-245
     return None
 
 
-def fence_open(line):  # FORMAT:247-249
+def fence_open(line):
     lead = len(line) - len(line.lstrip(' '))
     if lead > 3:
         return None
@@ -360,7 +355,7 @@ def fence_open(line):  # FORMAT:247-249
     return None
 
 
-def fence_closes(line, fence):  # FORMAT:249-251
+def fence_closes(line, fence):
     ch, k = fence
     lead = len(line) - len(line.lstrip(' '))
     if lead > 3:
@@ -370,29 +365,29 @@ def fence_closes(line, fence):  # FORMAT:249-251
     return run >= k and blank(rest[run:])
 
 
-FIELD_RE = re.compile(r'\*\*([A-Za-z ]+)([.:]?)\*\*([.:]?)(.*)', re.S)  # FORMAT:349-351
+FIELD_RE = re.compile(r'\*\*([A-Za-z ]+)([.:]?)\*\*([.:]?)(.*)', re.S)  # checks.md#reading-a-block
 LABELS = ('Claim', 'Fails when', 'Holds when', 'Evidence', 'Limits', 'Applied by')  # checks.md: the six fields, in the order an unknown label is matched
 LABEL_BY_LOWER = {lower(x): x for x in LABELS}
 REQUIRED = ('Claim', 'Fails when', 'Applied by')
 APPLIED_BY = ('test', 'judgment', 'none yet')
-CHECK_HEADING_OTHER_RE = re.compile(r'Check[ \t]+[a-z0-9]+(?:-[a-z0-9]+)*')  # FORMAT:329-330
+CHECK_HEADING_OTHER_RE = re.compile(r'Check[ \t]+[a-z0-9]+(?:-[a-z0-9]+)*')
 
 
 def check_heading_kind(level, text):
     """'check' for a Check heading, 'wrong' for a CHECK_HEADING one, None otherwise."""
     if level == 3:
-        if text == 'Check' or (text.startswith('Check') and text[5] in WS):  # FORMAT:318-319
+        if text == 'Check' or (text.startswith('Check') and text[5] in WS):
             return 'check'
         low = lower(text)
-        if low == 'check' or (low.startswith('check') and text[5] in WS):  # FORMAT:327-328
+        if low == 'check' or (low.startswith('check') and text[5] in WS):
             return 'wrong'
         return None
-    if level in (2, 4, 5, 6) and CHECK_HEADING_OTHER_RE.fullmatch(text):  # FORMAT:329-331
+    if level in (2, 4, 5, 6) and CHECK_HEADING_OTHER_RE.fullmatch(text):
         return 'wrong'
     return None
 
 
-def section_kind(text):  # FORMAT:303-306
+def section_kind(text):
     if text == 'Relations':
         return 'rel', False
     if text == 'Read against':
@@ -408,10 +403,11 @@ def section_kind(text):  # FORMAT:303-306
 
 
 class CheckBlock:
-    """The lines of one Check block, read by FORMAT:364-407. When `read` is
-    False the Check is not read and nothing is reported on its lines
-    (FORMAT:340-341), but the lines are still followed so that, in the
-    Relations and Read against sections, the block ends where FORMAT:343-347 says."""
+    """Read one Check under checks.md#reading-a-block.
+
+    Track even a skipped block to find where Relations or Read against
+    resumes. Report field diagnostics only when reading the block.
+    """
 
     def __init__(self, line, slug, read):
         self.line, self.slug, self.read = line, slug, read
@@ -425,7 +421,7 @@ class CheckBlock:
         if self.read:
             self.diags.append((code, line, extra))
 
-    def holds_in_list_section(self, line):  # FORMAT:343-347
+    def holds_in_list_section(self, line):
         if blank(line) or FIELD_RE.fullmatch(line):
             return True
         return self.cont is not None and not line.startswith('- ')
@@ -445,7 +441,7 @@ class CheckBlock:
                 if not (label == canon and inside == '.' and outside == ''):
                     self.report('CHECK_LABEL_FORM', ln)
                 entry = {'value': trim(rest), 'line': ln}
-                if canon in self.fields:  # FORMAT:386-389
+                if canon in self.fields:
                     self.report('CHECK_FIELD_REPEATED', ln)
                 else:
                     self.fields[canon] = entry
@@ -472,7 +468,7 @@ class CheckBlock:
             if e is not None and e['value'] == '':
                 self.report('CHECK_FIELD_EMPTY', e['line'])
         matched = set()
-        for u in self.unknown:  # FORMAT:392-399
+        for u in self.unknown:
             words = [w for w in u['label'].split(' ') if w]
             first = words[0] if words else None
             stands = None
@@ -489,12 +485,12 @@ class CheckBlock:
             if stands is not None:
                 matched.add(stands)
             self.report('CHECK_FIELD_UNKNOWN', u['line'], standsFor=stands)
-        for canon in REQUIRED:  # FORMAT:400-401
+        for canon in REQUIRED:
             if canon not in self.fields and canon not in matched:
                 self.report('CHECK_FIELD_MISSING', self.line)
         applied = None
         e = self.fields.get('Applied by')
-        if e is not None and e['value'] != '':  # FORMAT:402-407
+        if e is not None and e['value'] != '':
             v = e['value']
             if v.endswith('.'):
                 v = v[:-1]
@@ -509,7 +505,7 @@ class CheckBlock:
             return f['value'] if f else ''
         claim, fails, holds = value('Claim'), value('Fails when'), value('Holds when')
         evidence, limits = value('Evidence'), value('Limits')
-        hashed = claim + '\n' + fails + '\n' + holds  # FORMAT:676-677
+        hashed = claim + '\n' + fails + '\n' + holds  # checks.md#hash
         if evidence != '' or limits != '':  # checks.md, The Check hash
             hashed += '\n' + evidence + '\n' + limits
         return {
@@ -527,8 +523,8 @@ class CheckBlock:
 
 # ---------------------------------------------------------------- relation and stamp lines
 
-VERBS = ('bounded by', 'bounds', 'serves', 'follows', 'keeps', 'covers', 'applies', 'practice')  # FORMAT:439-440
-WRITTEN_BY = {  # FORMAT:422-432
+VERBS = ('bounded by', 'bounds', 'serves', 'follows', 'keeps', 'covers', 'applies', 'practice', 'selects')
+WRITTEN_BY = {  # relations.md#relations-section
     'serves': {'description', 'blueprint'},
     'follows': {'description'},
     'keeps': {'description', 'blueprint'},
@@ -538,19 +534,20 @@ WRITTEN_BY = {  # FORMAT:422-432
     'covers': {'description'},
     'applies': {'description'},
     'practice': {'blueprint'},
+    'selects': {'description'},
 }
 TARGET_LAYER = {'serves': 'behavior', 'follows': 'blueprint', 'keeps': 'assurance',
                 'bounded by': 'assurance', 'bounds': 'behavior', 'practice': 'discipline'}
-APPLIES_TARGET_RE = re.compile(r' +"(.+)"', re.S)  # FORMAT:440-443
+APPLIES_TARGET_RE = re.compile(r' +"(.+)"', re.S)
 
 
 def parse_relation(line, layer):
     """Return (relation, None) or (None, code) for a nonblank line of the Relations section."""
-    s = rtrim(line)  # FORMAT:418
+    s = rtrim(line)
     if not s.startswith('- '):
         return None, 'RELATION_LINE'
     rest = s[2:]
-    if rest == 'bounds the whole product':  # FORMAT:439
+    if rest == 'bounds the whole product':
         rel = {'verb': 'bounds the whole product'}
     else:
         verb = target = None
@@ -558,10 +555,10 @@ def parse_relation(line, layer):
             if rest.startswith(v + ' '):
                 verb, target = v, rest[len(v) + 1:]
                 break
-        if verb is None or target == '' or target[0] in WS:  # FORMAT:436-438
+        if verb is None or target == '' or target[0] in WS:
             return None, 'RELATION_LINE'
         if verb == 'covers':
-            if not is_project_path(target) or under_intent(target):  # FORMAT:453-454
+            if not is_project_path(target) or under_intent(target):
                 return None, 'PATH_INVALID'
             rel = {'verb': verb, 'target': target}
         elif verb == 'applies':
@@ -570,16 +567,21 @@ def parse_relation(line, layer):
             if m is None or not is_check_id(cid):
                 return None, 'RELATION_LINE'
             rel = {'verb': verb, 'target': cid, 'test': m.group(1)}
+        elif verb == 'selects':
+            cid, _, pattern = target.partition(' for ')
+            if not is_check_id(cid) or not is_glob(pattern) or pattern[0] in WS:
+                return None, 'RELATION_LINE'
+            rel = {'verb': verb, 'target': cid, 'glob': pattern}
         else:
             if not is_record_id(target):
                 return None, 'RELATION_LINE'
             rel = {'verb': verb, 'target': target}
-    if layer not in WRITTEN_BY[rel['verb']]:  # FORMAT:455
+    if layer not in WRITTEN_BY[rel['verb']]:
         return None, 'RELATION_LAYER'
     return rel, None
 
 
-def parse_stamp(line):  # FORMAT:486-492
+def parse_stamp(line):  # currency.md#read-against
     s = rtrim(line)
     if not s.startswith('- '):
         return None
@@ -594,7 +596,7 @@ def parse_stamp(line):  # FORMAT:486-492
     return {'source': source, 'hash': h}
 
 
-# ---------------------------------------------------------------- record files (FORMAT:206-496)
+# Record files (records.md#record-file)
 
 def read_record_lines(lines):
     """Read a record's lines. Return (record or None, [(code, line, extra)])."""
@@ -604,7 +606,7 @@ def read_record_lines(lines):
         out.append((code, line, extra))
 
     n = len(lines)
-    # Header, FORMAT:256-271
+    # Header (records.md#header)
     if n < 3 or lines[0] != '---':
         report('RECORD_HEADER', 1)
         return None, out
@@ -627,7 +629,7 @@ def read_record_lines(lines):
     rid = idn.value
     layer = rid.split(':')[0]
 
-    # Title, FORMAT:275-279
+    # Title (records.md#title)
     i = 3
     while i < n and blank(lines[i]):
         i += 1
@@ -641,9 +643,9 @@ def read_record_lines(lines):
     else:
         title_missing = True
         report('RECORD_TITLE', i + 1 if i < n else 3)
-        j = i  # DECIDED (records/invalid/title-missing.md): "goes on from that line" means the summary may start on it.
+        j = i  # Read the summary from the same line as the missing title.
 
-    # Summary, FORMAT:281-288
+    # Summary (records.md#title)
     summary_lines = []
     if j < n and parse_heading(lines[j]) is None and fence_open(lines[j]) is None:
         k = j
@@ -657,7 +659,7 @@ def read_record_lines(lines):
         body = j
 
     # Body, one pass: sections, fences, Check blocks, relations, stamps.
-    removed = [False] * n   # lines the meaning hash leaves out (FORMAT:664-668)
+    removed = [False] * n  # Exclude these lines from the meaning hash.
     section = 'lead'
     seen_rel = seen_ra = ra_seen = not_last = False
     has_ra = False
@@ -674,7 +676,7 @@ def read_record_lines(lines):
 
     for k in range(body, n):
         line, ln = lines[k], k + 1
-        if fence is not None:  # FORMAT:249-252
+        if fence is not None:
             if fence_closes(line, fence[:2]):
                 fence = None
             continue
@@ -692,12 +694,12 @@ def read_record_lines(lines):
                 continue
         if h is not None:
             level, text = h
-            if level == 1:  # FORMAT:290-293
+            if level == 1:
                 report('TITLE_REPEATED', ln)
                 removed[k] = section in ('rel', 'ra')
                 continue
             kind = check_heading_kind(level, text)
-            if level == 2:  # FORMAT:297-314
+            if level == 2:
                 sk, misnamed = section_kind(text)
                 if ra_seen and sk != 'ra' and not not_last:
                     report('READ_AGAINST_NOT_LAST', ln)
@@ -712,16 +714,16 @@ def read_record_lines(lines):
                     if seen_ra:
                         report('SECTION_REPEATED', ln)
                     seen_ra = ra_seen = has_ra = True
-                    if layer == 'discipline':  # FORMAT:493-496
+                    if layer == 'discipline':
                         report('DISCIPLINE_READ_AGAINST', ln)
                 section = sk
                 removed[k] = sk in ('rel', 'ra')
-                if kind == 'wrong':  # FORMAT:329-331: a level-2 one still starts a section
+                if kind == 'wrong':  # A level 2 heading still starts a section.
                     report('CHECK_HEADING', ln)
                     block = CheckBlock(ln, '', False)
                     removed[k] = True
                 continue
-            if kind == 'check':  # FORMAT:336-341
+            if kind == 'check':
                 slug = trim(text[5:])
                 read = False
                 if section in ('rel', 'ra'):
@@ -737,16 +739,15 @@ def read_record_lines(lines):
                 removed[k] = True
                 continue
             if kind == 'wrong':
-                # DECIDED: a CHECK_HEADING heading in the Relations or Read against section is
-                # CHECK_HEADING ("checked before the rules below", FORMAT:333), not RELATION_LINE
-                # or READ_AGAINST_LINE (FORMAT:418-419, 492-493). No fixture has one.
+                # Check headings take precedence over list syntax in both
+                # Relations and Read against (checks.md#reading-a-block).
                 report('CHECK_HEADING', ln)
                 block = CheckBlock(ln, '', False)
                 removed[k] = True
                 continue
-            if section == 'rel':  # FORMAT:418-419
+            if section == 'rel':
                 report('RELATION_LINE', ln)
-            elif section == 'ra':  # FORMAT:492-493
+            elif section == 'ra':
                 report('READ_AGAINST_LINE', ln)
             removed[k] = section in ('rel', 'ra')
             continue
@@ -778,7 +779,7 @@ def read_record_lines(lines):
     if fence is not None:
         report('FENCE_UNCLOSED', fence[2])
 
-    # The meaning hash, FORMAT:660-674
+    # Meaning hash (currency.md#stamps)
     kept = [rtrim(lines[k]) for k in range(3, n) if not removed[k]]
     while kept and kept[0] == '':
         kept.pop(0)
@@ -804,7 +805,7 @@ def read_record_lines(lines):
 
 
 def read_record_bytes(data):
-    """(record or None, diagnostics as (code, line, extra)), applying FORMAT:34-37."""
+    """Return the record or None and diagnostics as (code, line, extra)."""
     text = decode(data)
     if text is None:
         return None, [('FILE_UTF8', None, {})]
@@ -826,7 +827,7 @@ def cmd_record(path, label):
     }
 
 
-# ---------------------------------------------------------------- the project file (FORMAT:108-172)
+# Project file (project.md#project-file)
 
 PROJECT_FILE = 'intent/intent.json'
 
@@ -835,7 +836,7 @@ def read_project_file(data, root_name):
     """Return (project, info, diagnostics). `info` holds what the tree checks need."""
     ds = []
     info = {'adoptions': [], 'names': set(), 'root_lines': {}}
-    project = {'name': root_name, 'code': ['.'], 'packs': []}  # FORMAT:159-160
+    project = {'name': root_name, 'code': ['.'], 'packs': []}
 
     def report(code, line):
         ds.append(diag(code, PROJECT_FILE, line))
@@ -845,7 +846,7 @@ def read_project_file(data, root_name):
         ds.append(diag('FILE_UTF8', PROJECT_FILE, None))
         return project, info, ds
     try:
-        top = parse_json(text)  # FORMAT:38: no byte order mark is removed
+        top = parse_json(text)  # Preserve any byte order mark for the parser.
     except JSONError:
         report('PROJECT_JSON', 1)
         return project, info, ds
@@ -862,7 +863,7 @@ def read_project_file(data, root_name):
         if name not in members:
             report('PROJECT_FIELD_REQUIRED', 1)
 
-    if 'name' in members:  # FORMAT:133-134
+    if 'name' in members:
         nline, v = members['name']
         if (v.kind == 'string' and trim(v.value) != ''
                 and not any(ord(c) <= 0x1F or ord(c) == 0x7F for c in v.value)):
@@ -870,7 +871,7 @@ def read_project_file(data, root_name):
         else:
             report('PROJECT_NAME', nline)
 
-    if 'code' in members:  # FORMAT:135-140
+    if 'code' in members:
         nline, v = members['code']
         if v.kind != 'array':
             report('PROJECT_CODE', nline)
@@ -888,7 +889,7 @@ def read_project_file(data, root_name):
                 ds.append(diag('CODE_ROOTS_EMPTY', PROJECT_FILE, nline))
             project['code'] = roots
 
-    if 'packs' in members:  # FORMAT:141-150
+    if 'packs' in members:
         nline, v = members['packs']
         if v.kind != 'array':
             report('PROJECT_PACKS', nline)
@@ -898,7 +899,7 @@ def read_project_file(data, root_name):
                 if el.kind == 'object':
                     nm = el.member('name')
                     if nm is not None and nm.kind == 'string':
-                        info['names'].add(nm.value)  # FORMAT:763-766
+                        info['names'].add(nm.value)
                 fields = {n: (ln, x) for n, ln, x in el.value} if el.kind == 'object' else {}
                 ok = (el.kind == 'object'
                       and set(fields) == {'name', 'version', 'fingerprint', 'applies'}
@@ -923,7 +924,7 @@ def read_project_file(data, root_name):
                         report('GLOB_INVALID', g.line)
                         left_out = True
                 if not applies.value:
-                    # DECIDED: reported on every adoption with an empty `applies`, a left-out one too.
+                    # Report empty applies even when skipping this adoption.
                     ds.append(diag('PACK_APPLIES_EMPTY', PROJECT_FILE, fields['applies'][0]))
                 if left_out:
                     continue
@@ -968,7 +969,7 @@ def read_bytes(p):
         return f.read()
 
 
-def release_files(folder):  # FORMAT:712-715, 756-757
+def release_files(folder):  # packs.md#release
     names = []
     for e in os.listdir(folder):
         if not e.startswith('.') and e.endswith('.md') and is_regular(os.path.join(folder, e)):
@@ -976,12 +977,12 @@ def release_files(folder):  # FORMAT:712-715, 756-757
     return sorted(names)
 
 
-def fingerprint(folder, names):  # FORMAT:743-747
+def fingerprint(folder, names):
     lines = [n + ' ' + sha256_hex(read_bytes(os.path.join(folder, n))) for n in names]
     return 'sha256:' + sha256_hex(utf8('\n'.join(lines)))
 
 
-# ---------------------------------------------------------------- Pack releases (FORMAT:710-747)
+# Pack releases (packs.md#release)
 
 def cmd_pack(folder):
     ds = []
@@ -1005,12 +1006,12 @@ def cmd_pack(folder):
         ds.append(diag('PACK_MANIFEST', 'pack.json', 1))
     names = release_files(folder)
     if not names:
-        # DECIDED: "holds at least one record" (FORMAT:730-731) counts record files, whatever their headers.
+        # Count record files even when their headers are invalid.
         ds.append(diag('PACK_EMPTY', 'pack.json', 1))
     records, ids = [], set()
     for name in names:
         rec, rds = read_record_bytes(read_bytes(os.path.join(folder, name)))
-        if rec is not None and rec['id'] in ids:  # FORMAT:735-737
+        if rec is not None and rec['id'] in ids:
             ds.append(diag('ID_DUPLICATE', name, 2))
             continue
         ds.extend(diag(c, name, ln, **x) for c, ln, x in rds)
@@ -1018,7 +1019,7 @@ def cmd_pack(folder):
             continue
         ids.add(rec['id'])
         if manifest is not None and not discipline_names_pack(rec['id'], manifest['name']):
-            ds.append(diag('DISCIPLINE_ID_PACK', name, 2))  # FORMAT:731-734
+            ds.append(diag('DISCIPLINE_ID_PACK', name, 2))
         records.append({'file': name, 'id': rec['id'], 'meaning': rec['meaningHash'],
                         'checks': [{'id': c['id'], 'hash': c['hash']} for c in rec['checks']]})
     ds = sort_diags(ds)
@@ -1033,7 +1034,7 @@ def cmd_pack(folder):
 
 # ---------------------------------------------------------------- projects
 
-def find_root(start):  # FORMAT:82-84
+def find_root(start):  # project.md#folder
     d = os.path.abspath(start)
     while True:
         if is_regular(os.path.join(d, 'intent', 'intent.json')):
@@ -1044,24 +1045,24 @@ def find_root(start):  # FORMAT:82-84
         d = parent
 
 
-def git_listing(root):  # FORMAT:183-186
+def git_listing(root):  # project.md#code-files
     """The paths git lists, or None when the condition holds for every file."""
     def git(*args):
         return subprocess.run(['git', *args], cwd=root, capture_output=True)
     try:
         r = git('rev-parse', '--is-inside-work-tree')
     except OSError:
-        return None  # DECIDED: with no git, the project is read as outside any git working tree.
+        return None  # Fall back to discovery outside a Git working tree.
     if r.returncode != 0 or r.stdout.strip() != b'true':
         return None
     if git('check-ignore', '-q', PROJECT_FILE).returncode == 0:
         return None
     r = git('ls-files', '--cached', '--others', '--exclude-standard', '-z')
-    # DECIDED: the listing is read with -z, so paths are not C-quoted (FORMAT:185 says "prints").
+    # With -z Git gives the literal path followed by a null byte.
     return {p for p in r.stdout.decode('utf-8', 'surrogateescape').split('\0') if p}
 
 
-def code_files(root, roots):  # FORMAT:174-187
+def code_files(root, roots):
     listing = git_listing(root)
     found = set()
 
@@ -1098,7 +1099,7 @@ def code_files(root, roots):  # FORMAT:174-187
 
 
 def walk_intent(root, ds):
-    """The record files under the layer folders, and the walk's diagnostics (FORMAT:86-102)."""
+    """Collect record files and report problems in the layer folders (project.md#folder)."""
     intent = os.path.join(root, 'intent')
     records = []
 
@@ -1129,12 +1130,12 @@ def walk_intent(root, ds):
         elif e in LAYERS and stat.S_ISDIR(st.st_mode):
             walk_layer(p, r)
         else:
-            # DECIDED: a regular file named as a layer folder is FILE_UNEXPECTED (FORMAT:99-102).
+            # Report a regular file in place of a layer folder.
             ds.append(diag('FILE_UNEXPECTED', r + ('/' if stat.S_ISDIR(st.st_mode) else ''), None))
     return sorted(records)
 
 
-def description_place(path):  # FORMAT:508-515
+def description_place(path):  # records.md#descriptions
     sub = path.split('/')[2:]
     if sub[-1] == 'README.md':
         return '/'.join(sub[:-1]) or '.', True
@@ -1149,18 +1150,17 @@ def read_project(start):
     project, info, pds = read_project_file(read_bytes(os.path.join(root, PROJECT_FILE)),
                                            os.path.basename(root))
     ds.extend(pds)
-    for r in project['code']:  # FORMAT:137-138
+    for r in project['code']:
         if r in info['root_lines'] and lstat(os.path.join(root, r)) is None:
             ds.append(diag('CODE_ROOT_MISSING', PROJECT_FILE, info['root_lines'][r]))
     codes = code_files(root, project['code'])
 
-    # Records, in path order (FORMAT:555-556)
+    # Read records in path order (records.md#ids).
     records, known = [], {}
     for path in walk_intent(root, ds):
         rec, rds = read_record_bytes(read_bytes(os.path.join(root, path)))
         if rec is not None and rec['id'] in known:
-            # DECIDED: a duplicate keeps the header's own HEADER_FIELD_UNKNOWN and gets nothing
-            # else: "not read further" (FORMAT:555-556) is taken to start after the header.
+            # Keep header diagnostics. Skip the rest of a duplicate record.
             ds.extend(diag(c, path, ln, **x) for c, ln, x in rds if c == 'HEADER_FIELD_UNKNOWN')
             ds.append(diag('ID_DUPLICATE', path, 2))
             continue
@@ -1171,7 +1171,7 @@ def read_project(start):
         known[rec['id']] = rec
         records.append(rec)
 
-    # Placement, FORMAT:498-537
+    # Placement (records.md#placement)
     for rec in records:
         parts = rec['file'].split('/')
         folder = parts[1]
@@ -1184,7 +1184,7 @@ def read_project(start):
         if rec['layer'] == 'discipline' and placed and not discipline_names_pack(rec['id'], parts[2]):
             ds.append(diag('DISCIPLINE_ID_PACK', rec['file'], 2))
         if rec['layer'] == 'description' and folder == 'description':
-            # DECIDED: only a Description under intent/description/ has a place (FORMAT:508-509).
+            # Determine placement only inside intent/description/.
             place, is_folder = description_place(rec['file'])
             rec['place'], rec['folder'] = place, is_folder
             full = root if place == '.' else os.path.join(root, place)
@@ -1203,13 +1203,16 @@ def read_project(start):
 
     check_index = {c['id']: c for rec in records for c in rec['checks']}
 
-    # Relation rules 2 to 4, FORMAT:445-460
+    # Resolve targets (relations.md#relations-section).
     for rec in records:
         for rel in rec['relations']:
             rel['linked'] = False
             verb, target = rel['verb'], rel.get('target')
             if verb == 'applies' and rec.get('folder') is True:
                 ds.append(diag('APPLIES_FOLDER', rec['file'], rel['line']))
+                continue
+            if verb == 'selects' and rec.get('folder') is not True:
+                ds.append(diag('SELECTS_FOLDER', rec['file'], rel['line']))
                 continue
             if verb == 'bounds the whole product':
                 rel['linked'] = True
@@ -1218,11 +1221,12 @@ def read_project(start):
                     rel['linked'] = True
                 else:
                     ds.append(diag('COVERS_MISSING', rec['file'], rel['line']))
-            elif verb == 'applies':
+            elif verb in ('applies', 'selects'):
                 if target in check_index:
                     rel['linked'] = True
                 else:
-                    ds.append(diag('APPLIES_CHECK_MISSING', rec['file'], rel['line']))
+                    code = 'APPLIES_CHECK_MISSING' if verb == 'applies' else 'SELECTS_CHECK_MISSING'
+                    ds.append(diag(code, rec['file'], rel['line']))
             else:
                 t = known.get(target)
                 if t is None:
@@ -1232,7 +1236,7 @@ def read_project(start):
                 else:
                     rel['linked'] = True
 
-    # Rules on linked relations, FORMAT:466-481; `applies` in force, FORMAT:635-637
+    # Check linked relations and determine which ties are in force (relations.md#model-edges).
     applies_in_force = []
     place_text = {}
 
@@ -1247,21 +1251,21 @@ def read_project(start):
         for rel in rec['relations']:
             if not rel['linked']:
                 continue
-            key = (rel['verb'], rel.get('target'), rel.get('test'))
+            key = (rel['verb'], rel.get('target'), rel.get('test'), rel.get('glob'))
             if key in seen:
                 ds.append(diag('RELATION_REPEATED', rec['file'], rel['line']))
             seen.add(key)
             if rel['verb'] == 'applies':
                 place = rec.get('place')
                 text = text_at(place) if place is not None and rec.get('folder') is False else False
+                declares_test = check_index[rel['target']]['appliedBy'] == 'test'
                 if text is not False:
-                    if text is not None and rel['test'] in text:
+                    if text is None or rel['test'] not in text:
+                        ds.append(diag('APPLIES_TEST_MISSING', rec['file'], rel['line']))
+                    elif declares_test:
                         applies_in_force.append({'check': rel['target'], 'path': place,
                                                  'test': rel['test'], 'by': rec['id']})
-                    else:
-                        ds.append(diag('APPLIES_TEST_MISSING', rec['file'], rel['line']))
-                # DECIDED: a Check that states no valid Applied by is not APPLIES_KIND (FORMAT:477-478).
-                if check_index[rel['target']]['appliedBy'] in ('judgment', 'none yet'):
+                if not declares_test:
                     ds.append(diag('APPLIES_KIND', rec['file'], rel['line']))
     bounded = {(rec['id'], rel['target']) for rec in records for rel in rec['relations']
                if rel['linked'] and rel['verb'] == 'bounded by'}
@@ -1270,7 +1274,7 @@ def read_project(start):
             if rel['linked'] and rel['verb'] == 'bounds' and (rel['target'], rec['id']) in bounded:
                 ds.append(diag('RELATION_BOTH_SIDES', rec['file'], rel['line']))
 
-    # Edges, FORMAT:614-633 (DECIDED: in record file order, then line order, as the project fixtures list them)
+    # Build edges in record path order, then line order (relations.md#model-edges).
     edges = []
     for rec in records:
         for rel in rec['relations']:
@@ -1281,10 +1285,14 @@ def read_project(start):
             elif rel['verb'] == 'applies':
                 edges.append({'from': rec['id'], 'to': rel['target'].rsplit(':', 1)[0],
                               'verb': 'applies', 'check': rel['target']})
+            elif rel['verb'] == 'selects':
+                edges.append({'from': rec['id'], 'to': rel['target'].rsplit(':', 1)[0],
+                              'verb': 'selects', 'check': rel['target'], 'glob': rel['glob'],
+                              'line': rel['line'], 'writer': rec['id']})
             else:
                 edges.append({'from': rec['id'], 'to': rel['target'], 'verb': rel['verb']})
 
-    # Sources, stamps and drift, FORMAT:639-708
+    # Sources, stamps and drift (currency.md#stamps)
     def current(kind, source):
         if kind == 'path':
             full = os.path.join(root, source)
@@ -1305,7 +1313,7 @@ def read_project(start):
         for rel in rec['relations']:
             if rel['verb'] in ('covers', 'bounds the whole product'):
                 continue
-            sources.append(('check' if rel['verb'] == 'applies' else 'record', rel['target']))
+            sources.append(('check' if rel['verb'] in ('applies', 'selects') else 'record', rel['target']))
         once, names = [], set()
         for kind, s in sources:
             if s not in names:
@@ -1321,7 +1329,7 @@ def read_project(start):
         changes = []
         for kind, s in once:
             cur = current(kind, s)
-            # DECIDED: one entry per source, the first of the three that applies (FORMAT:697-701).
+            # Report only the first applicable cause for each source.
             if s not in stamp:
                 changes.append({'source': s, 'change': 'not in its stamp'})
             elif cur is None:
@@ -1335,7 +1343,7 @@ def read_project(start):
         rec['drift'] = 'changed' if changes else 'unchanged'
         rec['changes'] = changes
 
-    # Pack copies, FORMAT:749-766
+    # Pack copies (packs.md#adopted-copy)
     disc = os.path.join(root, 'intent', 'discipline')
     for a in info['adoptions']:
         folder = os.path.join(disc, a['name'])
@@ -1348,7 +1356,7 @@ def read_project(start):
             if not e.startswith('.') and is_dir(os.path.join(disc, e)) and e not in info['names']:
                 ds.append(diag('PACK_NOT_ADOPTED', 'intent/discipline/' + e + '/', None))
 
-    # Code that names an ID, FORMAT:1029-1035
+    # Code that names an ID (project.md#diagnostics)
     token = re.compile(r'[a-z0-9_.:-]+')
     for path in codes:
         text = decode(read_bytes(os.path.join(root, path)))
@@ -1391,39 +1399,38 @@ def cmd_project(start):
     return out
 
 
-# ---------------------------------------------------------------- report forms (FORMAT:768-893)
+# Report forms (reports.md#form)
 
-FORM_MEMBERS = ('form', 'made', 'revision', 'base', 'given', 'uncommitted', 'paths', 'change', 'checks')
+FORM_MEMBERS = ('form', 'made', 'revision', 'base', 'given', 'uncommitted', 'paths', 'change', 'checks', 'version', 'basis')
 FORM_FIELDS = ('Result', 'Applied by', 'Evidence', 'Judged by')
-FORM_FIELD_RE = re.compile(r'\*\*(Result|Applied by|Evidence|Judged by)\.\*\*(.*)', re.S)  # FORMAT:850-852
+FORM_FIELD_RE = re.compile(r'\*\*(Result|Applied by|Evidence|Judged by)\.\*\*(.*)', re.S)
 TESTS_SUB, INTENT_SUB = 'Tests that apply Checks', 'Intent that looked missing, wrong or unclear'
-def test_and_file(text):  # FORMAT:837-847
+def test_and_file(text):  # reports.md#filled-form
     """(test file, test name) written as `<test file> "<test name>"`, or None."""
     q = next((k for k in range(1, len(text)) if text[k] == '"' and text[k - 1] in WS), None)
     if q is None or not text.endswith('"') or len(text) - q < 3:
         return None
-    # DECIDED: "the white space in front of that opening quote" is the whole run of it.
+    # Exclude the entire run of white space before the opening quote.
     file = rtrim(text[:q])
     return (file, text[q + 1:-1]) if is_project_path(file) else None
 
 
-def form_header(lines, name):  # FORMAT:824-828
+def form_header(lines, name):  # reports.md#filled-form
     n = len(lines)
     if n < 1 or lines[0] != '---':
         return None, 1
     if n < 3 or lines[2] != '---':
-        return None, 3 if n >= 3 else 2
+        return None, 3
     try:
         node = parse_json(lines[1])
     except JSONError:
         return None, 2
     if node.kind != 'object':
         return None, 2
-    m = {k: v for k, _, v in node.value}
-    # DECIDED: members are compared as a set, and "values of those types" (FORMAT:825-826) as JSON
-    # types: strings, null where the table allows it, booleans and arrays of strings.
-    if set(m) != set(FORM_MEMBERS) or len(node.value) != len(FORM_MEMBERS):
+    members = tuple(k for k, _, _ in node.value)
+    if members != FORM_MEMBERS:
         return None, 2
+    m = {k: v for k, _, v in node.value}
 
     def kind(k, *kinds):
         return m[k].kind in kinds
@@ -1438,10 +1445,24 @@ def form_header(lines, name):  # FORMAT:824-828
     checks = [x.value for x in m['checks'].value]
     if len(set(checks)) != len(checks):
         return None, 2
+    # reports.md, What the form remembers about a Check
+    if not kind('version', 'number') or float(m['version'].value) != 2 or not kind('basis', 'array'):
+        return None, 2
+    basis = m['basis'].value
+    if len(basis) != len(checks):
+        return None, 2
+    for cid, entry in zip(checks, basis):
+        if entry.kind != 'object' or tuple(k for k, _, _ in entry.value) != ('id', 'claim', 'hash'):
+            return None, 2
+        ident, claim, digest = (v for _, _, v in entry.value)
+        if not (is_check_id(cid) and ident.kind == 'string' and ident.value == cid
+                and claim.kind == 'string' and '\n' not in claim.value
+                and digest.kind == 'string' and FINGERPRINT_RE.fullmatch(digest.value)):
+            return None, 2
     return to_py(node), None
 
 
-def change_fingerprint(root, header):  # FORMAT:797-801
+def change_fingerprint(root, header):  # reports.md#form
     lines = [header['base'] if header['base'] is not None else 'given']
     for p in sorted(header['paths']):
         full = os.path.join(root, p)
@@ -1449,7 +1470,7 @@ def change_fingerprint(root, header):  # FORMAT:797-801
     return 'sha256:' + sha256_hex(utf8('\n'.join(lines)))
 
 
-def form_value(v):  # FORMAT:862-865
+def form_value(v):
     if v.endswith('.'):
         v = v[:-1]
     return trim(v)
@@ -1474,7 +1495,7 @@ def cmd_form(path, project_dir):
     proj = read_project(project_dir)
     read_checks = {c['id'] for r in proj['records'] for c in r['checks']}
 
-    # Headings, fences and sections, FORMAT:830-835
+    # Headings, fences and sections (reports.md#filled-form)
     fence = None
     section = None
     sections = {}            # name -> heading line (first)
@@ -1513,7 +1534,7 @@ def cmd_form(path, project_dir):
         elif not in_fence:
             fo = fence_open(line)
             if fo is not None:
-                # DECIDED: in a form a fence only stops headings (FORMAT:830, 244-245); its lines are still read.
+                # Fences suppress headings but leave field lines readable.
                 fence = fo
         if block is not None:
             m = FORM_FIELD_RE.match(line)
@@ -1523,12 +1544,12 @@ def cmd_form(path, project_dir):
                 f = block['fields'][-1]
                 f[1] = trim(f[1] + ' ' + trim(line)) if f[1] else trim(line)
         elif section == 'Handing on' and sub is not None:
-            if line == '-' or line.startswith('- '):  # FORMAT:880-882
+            if line == '-' or line.startswith('- '):
                 t = trim(line[1:])
                 if t:
                     subs[sub]['items'].append((t, ln))
 
-    for s in ('Checks', 'Handing on'):  # FORMAT:830-835, once for each part missing
+    for s in ('Checks', 'Handing on'):  # Report each missing section once.
         if s not in sections:
             report('FORM_SECTION', 2)
     if 'Handing on' in sections:
@@ -1536,7 +1557,7 @@ def cmd_form(path, project_dir):
             if s not in subs:
                 report('FORM_SECTION', sections['Handing on'])
 
-    # Blocks, FORMAT:849-878
+    # Read one result for each Check.
     listed = header['checks']
     first = {}
     for b in blocks:
@@ -1587,7 +1608,7 @@ def cmd_form(path, project_dir):
         if ev in ('', '-'):
             report('FORM_EVIDENCE', el)
 
-    # Handing on, FORMAT:880-893
+    # Read the handoff.
     handing = {}
     for sname in (TESTS_SUB, INTENT_SUB):
         if sname not in subs:
@@ -1600,7 +1621,7 @@ def cmd_form(path, project_dir):
             for t, tl in s['items']:
                 if lower(t) in ('none', 'none.'):
                     continue
-                cid, comma, rest = t.partition(',')  # FORMAT:887-890
+                cid, comma, rest = t.partition(',')
                 spaced = comma and rest.startswith(' ')
                 if not spaced or cid not in read_checks or test_and_file(rest.lstrip(' ')) is None:
                     report('FORM_HANDING_ON', tl)
@@ -1612,7 +1633,7 @@ def cmd_form(path, project_dir):
     }
 
 
-# ---------------------------------------------------------------- making IDs (FORMAT:558-607)
+# Making IDs (records.md#ids)
 
 DROPPED = set('a an and are as at be been by for from had has have if in into is it its of on or so '
               'than that the their then there these they this those to was were when where which '

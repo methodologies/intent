@@ -1,31 +1,53 @@
-# The base
+# Base
 
-What agents lean on to write a project's intent well. The contracts in
-[spec/](../spec/SPEC.md) say exactly what a record, a Check and a report must
-hold, and [OPERATING.md](../spec/OPERATING.md) says how the work goes and
-what each rule does to it. Neither can say whether a Behavior rules anything
-out, whether a Check would fail a wrong program, or whether a result means
-what it appears to mean. That is what these pages are for.
+A useful record gives someone who missed the conversation enough
+understanding to change the software. A Check gives that person a way
+to find out whether the change broke something that matters.
 
-A page binds nothing. Where a page and a contract differ, the contract holds.
-No record is valid or invalid for following a page.
+Start with [the principles](principles.md) and the page for the work
+in hand. With Intent installed, `intent guide principles` and
+`intent guide TOPIC` print the same pages.
 
-## The pages
+## Start with the intent or with the code
 
-| Page | Read it when you |
+If you know the outcome people want, [write it down](behavior.md).
+Find two cases close enough to confuse, one the project permits and
+one it rules out. [Derive a Check](checks.md) from the difference.
+
+If you have working code, [explain it](description.md). Follow a
+request through the code to the result a caller sees. Record what
+depends on that path and why it works this way, as far as you know.
+Compare what you found with what the people responsible for the
+software expect. Keep any disagreement visible.
+
+[Writing a record](writing.md) takes a failed import from a vague
+request to a complete Behavior and Check. [Follow one failed write](checks.md#follow-one-failed-write)
+shows how several records contribute to the evidence for a change.
+
+## Find a page
+
+| Topic | Use it to |
 | --- | --- |
-| [principles.md](principles.md) | do any work here: first, every time |
-| [behavior.md](behavior.md) | write or change a Behavior |
-| [assurance.md](assurance.md) | write or change an Assurance |
-| [blueprint.md](blueprint.md) | write or change a Blueprint |
-| [description.md](description.md) | explain code, or tie a test to the Check it decides |
-| [discipline.md](discipline.md) | adopt a Pack, or write a Discipline for one |
-| [checks.md](checks.md) | derive a Check from any record |
-| [judge.md](judge.md) | are handed a Check to judge, or a change to judge against one |
-| [keeping-true.md](keeping-true.md) | keep intent true: gaps, what changed under a record, reports, an error that got through, a change put before a person |
+| [principles](principles.md) | Decide what you can establish and what needs a person’s judgment. |
+| [writing](writing.md) | Write a record someone can find and use without the original conversation. |
+| [behavior](behavior.md) | Describe the outcome a person or another system expects. |
+| [assurance](assurance.md) | Set out a quality, the conditions that matter and the limits of the promise. |
+| [blueprint](blueprint.md) | Explain an agreed structure, the alternatives and the cost. |
+| [description](description.md) | Explain code, direct a Check to a file or name the test that applies it. |
+| [discipline](discipline.md) | Adopt a Pack or write a practice for one. |
+| [checks](checks.md) | Derive a claim and choose evidence that can expose a mistake. |
+| [judge](judge.md) | Challenge a Check or decide it against a change. |
+| [keeping-true](keeping-true.md) | Investigate a gap, a changed source, a report or a mistake that got through. |
 
-Read [principles.md](principles.md) whole. Read the page for your work whole.
-The others are for looking things up.
+## Put the writing to work
 
-An agent that uses the intent to do its own work, most often to change the
-code, needs none of these pages. It reads [USING.md](../spec/USING.md).
+Try `intent checks --list PATH` separately for an existing caller, a new
+way into the code and a nearby file you expect to leave alone. Read the
+reasons beside the Check. Selecting it through one file can hide a
+missing connection to another.
+
+[Operating](../spec/OPERATING.md) guides work on the records.
+[Using](../spec/USING.md) guides work on the code. An agent doing both
+can apply the existing Checks to its change, report the results and
+then use what it learned to improve the records. The [model and
+contracts](../spec/SPEC.md) define how Intent works.

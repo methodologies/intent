@@ -16,6 +16,7 @@
   "dropped": [],
   "kept": false,
   "codeMoved": false,
+  "changedChecks": [],
   "results": [],
   "handingOn": {},
   "diagnostics": [

@@ -102,24 +102,30 @@ test('checks writes a form, judge material writes nothing, and report keeps a fi
   const c = await run(cwd, 'checks');
   assert.equal(c.exitCode, 0, c.text);
   const name = /intent report (\S+)$/m.exec(c.text)[1];
-  assert.match(c.text, /^2 Checks bear on your change: 1 path changed in uncommitted work on main\.\n\nChecks:\n/);
-  assert.match(c.text, /\n {2}test {7}behavior:adding-one-gives-next:adds-one\n {13}tests\/add\.test\.js "adds one"\n/);
-  assert.match(c.text, /\n {2}judgment {3}behavior:adding-one-gives-next:reads-well\n {13}for a judge other than you: intent checks --judge behavior:adding-one-gives-next:reads-well\n/);
+  assert.match(c.text, /^2 Checks bear on your change: 1 path changed in uncommitted work on main\.\n\nChanged paths:\n  src\/add\.js\n\nChecks:\n/);
+  assert.match(c.text, /\n {2}test {7}behavior:adding-one-gives-next:adds-one\n {13}.+\n {13}protects: .+\n {13}paths: all changed paths\n {13}why: .+\n {13}tests\/add\.test\.js "adds one"\n/);
+  assert.match(c.text, /\n {2}judgment {3}behavior:adding-one-gives-next:reads-well\n {13}.+\n {13}protects: .+\n {13}paths: all changed paths\n {13}why: .+\n {13}for a judge other than you: intent checks --judge behavior:adding-one-gives-next:reads-well\n/);
   assert.ok(c.text.includes(`\n\nApply each Check: run the tests named, and give each judgment Check to a judge other than you.\nThen fill intent/.reports/${name}.md, and run: intent report ${name}\n`), c.text);
   const header = JSON.parse(readText(cwd, `intent/.reports/${name}.md`).split('\n')[1]);
-  assert.deepEqual(Object.keys(header), ['form', 'made', 'revision', 'base', 'given', 'uncommitted', 'paths', 'change', 'checks']);
+  assert.deepEqual(Object.keys(header), ['form', 'made', 'revision', 'base', 'given', 'uncommitted', 'paths', 'change', 'checks', 'version', 'basis']);
+  assert.equal(header.version, 2);
+  assert.deepEqual(header.basis.map((b) => b.id), header.checks);
   assert.equal(header.given, false);
   assert.equal(header.uncommitted, true);
   const j = await run(cwd, 'checks', '--judge', 'behavior:adding-one-gives-next:reads-well');
-  assert.match(j.text, /^For a judge of behavior:adding-one-gives-next:reads-well, other than the author of the change\. Give the judge everything below, and the change, and nothing else\.\n\nHow to judge:\n {2}You were handed this because the author of the change cannot judge it: /);
-  assert.match(j.text, /\n {2}Answer one of three, and say what you looked at:\n {4}held: .+\n {4}failed: .+\n {4}did not decide: what you would need to see\.\n/);
+  assert.match(j.text, /^For a judge of behavior:adding-one-gives-next:reads-well, other than the author of the change\. Give the judge everything below, and the change, and nothing else\.\n\nHow to judge:\n {2}Judge this change independently\. Use the Check, its record and the change itself\./);
+  assert.match(j.text, /\n {2}Give one result and identify what you examined\.\n {4}held: .+\n {4}failed: .+\n {4}did not decide: name the evidence needed to decide\.\n/);
   assert.match(j.text, /\n\nThe Check:\n {2}behavior:adding-one-gives-next:reads-well\n {4}claim: .+\n {4}fails when: .+\n {4}applied by: judgment\n\nWhat it protects:\n/);
-  assert.match(j.text, /\n {2}git -C .+ diff [0-9a-f]{40} -- src\/add\.js\n\nThe author writes your decision in the report, and who made it\.\n$/);
+  assert.match(j.text, /\n {2}git --literal-pathspecs -C .+ diff --relative ([0-9a-f]{40}) -- src\/add\.js\n\nThe whole change:\n  src\/add\.js\n  git -C .+ diff --relative \1\n\nThe author records your decision and your name in the report\.\n$/);
   assert.equal(code(await run(cwd, 'checks', '--judge', 'behavior:nope:x')), 'ID_UNKNOWN');
   assert.deepEqual(fs.readdirSync(path.join(cwd, 'intent/.reports')), [`${name}.md`]);
+  fill(cwd, name);
+  const saved = readText(cwd, `intent/.reports/${name}.md`);
   const again = await run(cwd, 'checks');
   const second = /intent report (\S+)$/m.exec(again.text)[1];
-  assert.match(again.text, new RegExp(`\\nThis replaces the unkept form ${name} for the same start;`));
+  assert.match(again.text, new RegExp(`\\nPending forms for the same start: ${name}\\. Earlier answers stay in those files\\.`));
+  assert.notEqual(name, second);
+  assert.equal(readText(cwd, `intent/.reports/${name}.md`), saved);
   const refused = await run(cwd, 'report', second);
   assert.equal(refused.exitCode, 1);
   assert.match(refused.text, new RegExp(`^Refused: \\d+ problems in intent/\\.reports/${second}\\.md\\. Nothing was kept\\.`));
@@ -131,10 +137,10 @@ test('checks writes a form, judge material writes nothing, and report keeps a fi
   assert.equal(code(await run(cwd, 'report', 'nope')), 'FORM_MISSING');
   const list = await run(cwd, 'reports', '--check', 'behavior:adding-one-gives-next:reads-well');
   assert.match(list.text, /^1 kept report matches\.\n\nReport \S+, kept \S+: 1 path since [0-9a-f]{7}, revision [0-9a-f]{7}\n/);
-  assert.match(list.text, /\n\nEach is one agent's account of one change: what it found when it applied the Checks it was handed\. Nothing here adds them up or says that a Check passes\.\nAct on what each hands on: intent guide keeping-true says how\.\n$/);
+  assert.match(list.text, /\n\nEach is one agent's account of one change: what it found when it applied the Checks it was handed\. Nothing here adds them up or says that a Check passes\.\nAct on what each hands on: intent guide keeping-true says how\.\n\nNot listed:\n  1 unkept form in intent\/\.reports\/, which is no account\n$/);
   assert.match(list.text, /\n {4}judged by: a second reader\n/);
   assert.doesNotMatch(list.text, /adds-one\n/);
-  assert.equal((await run(cwd, 'reports', '--since', '2999-01-01')).text, '0 kept reports match.\n');
+  assert.match((await run(cwd, 'reports', '--since', '2999-01-01')).text, /^0 kept reports match\.\n\nNot listed:\n  1 unkept form/);
 });
 
 test('report refuses a form whose Checks no longer match the change', async () => {
@@ -205,6 +211,31 @@ test('a project nested in a larger repository reads only its own change and its 
   assert.match(p.out, /^0 Checks bear on your change: 1 path given on the command line, not read from git/);
 });
 
+async function reviewBesideSibling(name) {
+  const top = repo(), cwd = path.join(top, name), sibling = path.join(top, 'app');
+  const behavior = summary => ({ 'intent/behavior/b.md': record('behavior:b', 'B', summary + '\n') });
+  for (const dir of [cwd, sibling]) {
+    write(dir, { 'src/a.js': 'a\n' });
+    const started = await run(dir, 'start', '--code-root', 'src');
+    assert.equal(started.exitCode, 0, started.text);
+  }
+  write(cwd, behavior('Own.'));
+  write(sibling, behavior('Sibling.'));
+  git(top, 'add', '-A');
+  git(top, 'commit', '-q', '-m', 'two projects');
+  const same = await run(cwd, 'review');
+  assert.equal(same.exitCode, 0, same.text);
+  assert.match(same.text, /: 0 records added, 0 removed, 0 changed\.\n/);
+  assert.doesNotMatch(same.text, /Project file:|Sibling\./);
+  write(cwd, behavior('Edited.'));
+  const changed = await run(cwd, 'review', '--base', 'HEAD');
+  assert.equal(changed.exitCode, 0, changed.text);
+  assert.match(changed.text, /\n {4}summary: Own\. -> Edited\.\n/);
+}
+
+test('Review preserves a leading space in the project path at the base', () => reviewBesideSibling(' app'));
+test('Review treats a leading colon in the project path literally', { skip: process.platform === 'win32' }, () => reviewBesideSibling(':app'));
+
 test('the form and the judge material show a nested project its own change, and name what git does not track, which no diff shows', async () => {
   const top = repo({ 'other/x.js': 'x\n' });
   const cwd = path.join(top, 'app');
@@ -226,7 +257,7 @@ test('the form and the judge material show a nested project its own change, and 
   assert.match(diff, /src\/a\.js/);
   assert.doesNotMatch(diff, /other\/x\.js/);
   const j = await run(cwd, 'checks', '--judge', 'behavior:b:holds');
-  assert.match(j.text, /\n  git -C \S+ diff \w+ -- intent\/description\/src\/n\.js\.md src\/a\.js src\/n\.js\n  not tracked by git, so read them as they are: intent\/description\/src\/n\.js\.md, src\/n\.js\n/);
+  assert.match(j.text, /\n  git --literal-pathspecs -C \S+ diff --relative (\w+) -- intent\/description\/src\/n\.js\.md src\/a\.js src\/n\.js\n\nThe whole change:\n  intent\/description\/src\/n\.js\.md\n  src\/a\.js\n  src\/n\.js\n  git -C \S+ diff --relative \1\n  not tracked by git, so read them as they are: intent\/description\/src\/n\.js\.md, src\/n\.js\n/);
 });
 
 test('a form may say that a Check did not decide: it was applied, so it names how, and a judgment names its judge; Report keeps it and Reports shows it', async () => {
@@ -235,7 +266,8 @@ test('a form may say that a Check did not decide: it was applied, so it names ho
   const listed = await run(cwd, 'checks');
   const name = /intent report (\S+)$/m.exec(listed.text)[1];
   const file = path.join(cwd, 'intent/.reports', `${name}.md`);
-  assert.match(fs.readFileSync(file, 'utf8'), /\n- \*\*Result\.\*\* Exactly one of: held, failed, did not decide, not applied\. /);
+  assert.match(fs.readFileSync(file, 'utf8'), /\n- \*\*Result\.\*\* Choose held, failed, did not decide or not applied\. /);
+  assert.match(fs.readFileSync(file, 'utf8'), /If you skipped the Check or the test never started, use not applied\./);
   fill(cwd, name);
   const filled = fs.readFileSync(file, 'utf8');
   // Applied, and undecided: nothing is not how it was applied, and a judgment still names who judged.

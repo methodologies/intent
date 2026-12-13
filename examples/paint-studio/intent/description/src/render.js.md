@@ -1,36 +1,61 @@
 ---
 {"id":"description:src.render-js"}
 ---
-# Layer composition and exact-color fill, for the view, sampling and export
+# The renderer paints each layer separately before combining them
 
-`render.js` paints marks onto canvases and composes the visible layers onto warm paper.
+`render.js` builds the view, the pixels the eyedropper samples and
+the exported image from the same visible layers on opaque paper.
 
 ## How it works
 
-`compose` sizes the target to the document, fills it with the paper color, then draws each visible layer in order at its opacity. Each layer's marks are painted into an offscreen canvas cached by layer ID and the serialized marks, so an unchanged layer is not repainted; a cached surface is dropped once its layer is gone. A gesture's preview is painted over a copy of the selected layer's surface and never enters the cache.
+`compose` sizes its target to the document and paints the paper.
+For each visible layer, it looks up the layer ID and compares the
+serialized marks. It replays the marks on a new surface when the entry
+is missing or differs. Then it draws the surface at the layer's opacity.
 
-`paint` draws one mark: brush and eraser as round-capped polylines, the eraser with `destination-out` so that it removes pixels from its own layer only; a one-point stroke as a dot; rectangle and ellipse as outlines; and fill by flood. The flood starts at the clicked pixel of the layer's own surface and replaces the 4-connected region whose RGBA exactly equals that pixel's, blending the fill color at its opacity; a fill that would change no pixel paints nothing.
+A preview goes onto a copy of the active surface. The cache retains
+only committed marks. Hidden layers skip painting until visible again.
+At the end of composition the renderer removes deleted layers from the
+cache and returns the target.
+
+`paint` draws brush strokes and erasures as round strokes, single
+points as dots and rectangles and ellipses as outlines. The eraser
+uses `destination-out` on this layer. Fill starts from a pixel on
+this layer and follows horizontal and vertical neighbors of exactly
+the same RGBA value. It blends the fill at the mark's opacity and
+skips a result that would change nothing.
 
 ## Why it is shaped this way
 
-Painting each layer apart and composing afterward is what lets the eraser reveal lower layers and lets fill read only its own layer. The cache keeps previews cheap: during a drag only a copy of the selected layer is painted again.
+Separate surfaces let erasing reveal lower layers and keep lower
+marks out of the fill boundary. Reusing committed surfaces lets a
+preview change without replaying every earlier mark.
 
 ## What callers rely on
 
-- The paper is opaque, so the composed canvas and the export have no transparent pixel.
-- `compose` returns its target, sized to the document whatever its size before.
-- The cache is keyed by layer ID, so a layer keeps its ID for its whole life.
+The returned canvas has the document's dimensions and opaque paper.
+A layer keeps its ID. Opening another document can reuse that ID
+with different marks.
 
 ### Check layer-cache-follows-marks
 
-**Claim.** A layer's cached surface is repainted whenever its marks change,
-and dropped when the layer is deleted.
+**Claim.** When a visible layer's marks change, composition uses the
+new marks. It discards cache entries for deleted layers.
 
-**Fails when.** After undo, redo, open or delete, the canvas shows a layer's
-old marks, or a deleted layer's surface.
+**Holds when.** The renderer checks both ID and marks before reuse.
+A hidden layer can wait until it becomes visible. Deleted IDs leave
+the cache by the end of composition.
 
-**Evidence.** The cache's key in `src/render.js`, and every place where a
-layer's marks or the list of layers change.
+**Fails when.** An old surface survives deletion, a preview enters the
+cache or an ID reused with new marks shows the previous drawing.
+
+**Evidence.** Trace cache lookup, preview and eviction through edit,
+Undo, Redo, deletion and Open. Include an opened project that reuses
+an ID and a layer changed while hidden. Inspect the cache as well
+as the visible result.
+
+**Limits.** A correct cache can still replay a mark incorrectly.
+The relevant drawing Behavior specifies its visible effect.
 
 **Applied by.** judgment
 
@@ -48,11 +73,11 @@ layer's marks or the list of layers change.
 ## Read against
 
 - src/render.js sha256:bb5c4d13293e9b3e
-- behavior:brush-eraser-shapes-paint sha256:24f981819582d16d
-- behavior:fill-floods-one-exact-color sha256:2ccbd5b6900a14fb
-- behavior:erasing-reveals-what-lies sha256:5ade918683474f8b
-- behavior:eyedropper-picks-visible-color sha256:156a750817c1fa05
-- behavior:layers-can-added-selected sha256:536ed8a09baf9cc9
-- behavior:edit-changes-only-selected sha256:e8ff0506c5255da7
-- behavior:png-export-matches-visible sha256:946ef838b9c7c0a0
-- blueprint:one-plain-document-model-owns sha256:f15697f14fb6fd3c
+- behavior:brush-eraser-shapes-paint sha256:5eea3575df139bb8
+- behavior:fill-floods-one-exact-color sha256:0836214de1736e00
+- behavior:erasing-reveals-what-lies sha256:ef928c3167667e74
+- behavior:eyedropper-picks-visible-color sha256:32d94adb69e784d7
+- behavior:layers-can-added-selected sha256:eceaf0cbc25925bc
+- behavior:edit-changes-only-selected sha256:145d264bc7832e88
+- behavior:png-export-matches-visible sha256:f75bb4afab56b60f
+- blueprint:one-plain-document-model-owns sha256:32b08525d16988e7

@@ -1,0 +1,33 @@
+{
+  "project": "project/tiny",
+  "checksNow": [
+    "assurance:reminder-app-accepted-never-lost:survives-kill",
+    "assurance:reminder-app-accepted-never-lost:set-means-saved"
+  ],
+  "added": [],
+  "dropped": [],
+  "kept": true,
+  "codeMoved": false,
+  "changedChecks": [
+    "assurance:reminder-app-accepted-never-lost:set-means-saved"
+  ],
+  "results": [
+    {
+      "check": "assurance:reminder-app-accepted-never-lost:survives-kill",
+      "result": "did not decide"
+    },
+    {
+      "check": "assurance:reminder-app-accepted-never-lost:set-means-saved",
+      "result": "held"
+    }
+  ],
+  "handingOn": {
+    "Tests that apply Checks": [
+      "none"
+    ],
+    "Intent that looked missing, wrong or unclear": [
+      "Does \"Reminder set\" promise a durable write or just insertion into the queue?"
+    ]
+  },
+  "diagnostics": []
+}

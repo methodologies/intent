@@ -1,31 +1,41 @@
 ---
 {"id":"behavior:eyedropper-picks-visible-color"}
 ---
-# The eyedropper picks a visible color without editing
+# The eyedropper picks the visible color
 
-The eyedropper takes the color the artist sees under the pointer and makes it the current color, without changing the drawing.
+A click on the drawing sets the ink to the color the artist sees there.
+Sampling leaves the drawing, its history and its saved copy untouched.
 
 ## Outcome
 
-Clicking with the eyedropper sets the current color, and the color and hex fields, to the color shown at that point of the canvas: the visible layers composed on the paper. It makes no edit: the drawing, its history and its saved copy stay as they were.
+Both color fields and the next stroke use the sampled canvas color.
+It comes from the visible layers composed over the paper.
 
-## Edge cases
-
-- A hidden layer gives no color: only what is shown is sampled.
-- Where an upper layer is partly transparent, the sampled color is the blend that is shown.
+- A hidden layer contributes no color.
+- A partially transparent layer contributes to the visible blend.
 
 ### Check eyedropper-no-edit
 
-**Claim.** The eyedropper sets the current color to the color shown under the
-pointer, and changes neither the document nor its history.
+**Claim.** Sampling sets both color fields and the ink for the next stroke
+to the visible pixel. The drawing, saved copy and undo and redo steps stay
+as they were.
 
-**Fails when.** The current color differs from the pixel shown under the
-pointer, or sampling changes the document, adds an undo step or changes the
-autosaved copy.
+**Holds when.** With a blue layer hidden, both fields show the red beneath
+it. With the blue at half opacity, both fields and the next stroke match
+the visible blend. Sampling preserves the drawing and its history each time.
 
-**Evidence.** A test that clicks the eyedropper on a painted region, reads the
-hex field, and compares both the autosaved document and the history counter
-with those from before.
+**Fails when.** Either field or the next stroke differs from the pixel
+shown at the sample point. A different drawing or saved copy, an extra
+undo step or a lost redo also fails the Check.
+
+**Evidence.** Start with contrasting ink before each sample. Compare both
+fields with the canvas pixel. Compare the canvas, autosave and history count
+before and after each click. Undo the hide after sampling red. Sample the
+blend, redo the hide and verify that each restores the expected drawing.
+Use the sampled ink on a clear area of the opaque lower layer.
+
+**Limits.** These two samples exercise visibility, blending and a pending
+redo. They leave other opacity settings and a full history unexamined.
 
 **Applied by.** test
 

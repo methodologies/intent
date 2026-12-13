@@ -371,14 +371,7 @@
       "drift": "nothing"
     }
   ],
-  "appliesInForce": [
-    {
-      "check": "blueprint:gamma:judged",
-      "path": "tests/app.test.js",
-      "test": "gamma stays in one module",
-      "by": "description:tests.app-test-js"
-    }
-  ],
+  "appliesInForce": [],
   "edges": [
     {
       "from": "behavior:alpha",

@@ -1,31 +1,30 @@
 ---
 {"id":"description:src.scheduler.scheduler-js"}
 ---
-# How the scheduler fires what is due, once
+# The scheduler sends due reminders and records delivery
 
-`scheduler.js` is the one place that sends a reminder's notification.
+`scheduler.js` sends the notifications for due queue entries and marks
+each entry after sending. Both startup and regular ticks use this path.
 
 ## How it works
 
-`tick(now)` takes the entries that are due and have not fired, sends a
-notification for each, and marks each as fired straight after sending it.
-`start(now)` does the same when the app starts, and marks as late each
-notification whose time passed while the app was closed.
+`tick(now)` and `start(now)` ask the queue for pending entries. For
+each entry the scheduler calls `notifier.send` with its ID and `now`,
+then `queue.markFired` with the same ID. Only `start` marks a send as
+late, and only when the due time precedes `now`.
 
 ## Why it is shaped this way
 
-The entry is marked after the notification is sent, so a failure to send
-leaves the reminder due and the next tick tries again. The other order would
-lose a reminder whose notification failed. What a person sees when the app is
-killed between the two steps is not decided: the reminder would be sent again
-at the next start.
+Marking the entry first could lose a reminder if the send failed.
+Sending first leaves a different risk. If the process stops between
+the send and the mark, the next start can send the reminder again.
+The Behavior leaves the desired outcome for this case open.
 
 ## What callers rely on
 
-- A reminder that has fired is not sent again by a later tick or start, until
-  it is snoozed.
-- A reminder that is not yet due is never sent.
-- Nothing else sends a notification.
+- After the mark is saved, later ticks and starts skip the entry
+  until a snooze reschedules it.
+- The scheduler leaves future entries alone.
 
 ## Relations
 
@@ -36,6 +35,6 @@ at the next start.
 ## Read against
 
 - src/scheduler/scheduler.js sha256:82bdc8af94af0ad3
-- behavior:reminder-fires-time-once-even sha256:c1e3e1cc449ad34d
-- behavior:snoozed-reminder-comes-back-once sha256:f2387f78d5e7740a
-- blueprint:only-scheduler-fires-reminders sha256:6b99758ea954c830
+- behavior:reminder-fires-time-once-even sha256:586bb83321dc3be1
+- behavior:snoozed-reminder-comes-back-once sha256:41044fdcbb4985ab
+- blueprint:only-scheduler-fires-reminders sha256:72e64abfec7a238e

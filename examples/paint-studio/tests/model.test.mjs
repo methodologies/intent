@@ -6,7 +6,6 @@ import {
   example,
   validate,
   parseProject,
-  LIMITS,
 } from "../src/model.js";
 const mark = (x = 50) => ({
   tool: "brush",
@@ -25,15 +24,20 @@ test("blank and authored example satisfy the same bounds", () => {
 });
 test("40 complete edits undo and redo without aliasing", () => {
   const s = new Studio();
-  for (let i = 0; i < 40; i++) s.mark(mark(i));
-  const final = structuredClone(s.doc);
+  const snapshots = [structuredClone(s.doc)];
+  for (let i = 0; i < 40; i++) {
+    s.mark(mark(i));
+    snapshots.push(structuredClone(s.doc));
+  }
   for (let i = 39; i >= 0; i--) {
     assert(s.undo());
-    assert.equal(s.doc.layers[0].marks.length, i);
+    assert.deepEqual(s.doc, snapshots[i]);
   }
   assert(!s.undo());
-  for (let i = 0; i < 40; i++) assert(s.redo());
-  assert.deepEqual(s.doc, final);
+  for (let i = 1; i <= 40; i++) {
+    assert(s.redo());
+    assert.deepEqual(s.doc, snapshots[i]);
+  }
   s.doc.layers[0].marks[0].points[0][0] = 999;
   s.undo();
   assert.equal(s.doc.layers[0].marks[0].points[0][0], 0);
@@ -42,8 +46,11 @@ test("history bound and redo branch invalidation", () => {
   const s = new Studio();
   for (let i = 0; i < 45; i++) s.mark(mark(i));
   assert.equal(s.past.length, 40);
-  for (let i = 0; i < 40; i++) s.undo();
-  assert.equal(s.doc.layers[0].marks.length, 5);
+  for (let i = 44; i >= 5; i--) {
+    assert(s.undo());
+    assert.deepEqual(s.doc.layers[0].marks, Array.from({ length: i }, (_, j) => mark(j)));
+  }
+  assert(!s.undo());
   s.mark(mark(99));
   assert.equal(s.future.length, 0);
   assert(!s.redo());
@@ -64,8 +71,13 @@ test("layer settings, order and contents restore atomically", () => {
   assert.deepEqual(s.doc, after);
 });
 test("invalid projects and edits leave current work and history intact", () => {
-  const s = new Studio(example()),
-    original = structuredClone(s.doc);
+  const s = new Studio(example());
+  s.mark(mark(10));
+  s.mark(mark(20));
+  assert(s.undo());
+  const original = structuredClone(s.doc);
+  const past = structuredClone(s.past);
+  const future = structuredClone(s.future);
   const cases = [
     (d) => (d.version = 9),
     (d) => (d.width = 999999),
@@ -88,10 +100,15 @@ test("invalid projects and edits leave current work and history intact", () => {
     mutate(d);
     assert.throws(() => s.replace(d));
     assert.deepEqual(s.doc, original);
-    assert.equal(s.past.length, 0);
+    assert.deepEqual(s.past, past);
+    assert.deepEqual(s.future, future);
   }
-  assert.throws(() => parseProject("{"));
-  assert.throws(() => parseProject(" ".repeat(LIMITS.bytes + 1)));
+  assert.throws(() => parseProject("{"), /Invalid JSON/);
+  // Pad an otherwise valid project. A generic syntax error would hide a missing size check.
+  const text = JSON.stringify(original);
+  const atLimit = text + " ".repeat(2 * 1024 * 1024 - Buffer.byteLength(text));
+  assert.deepEqual(parseProject(atLimit), original);
+  assert.throws(() => parseProject(atLimit + " "), /2 MiB capacity/);
 });
 test("capacity rejection, hidden refusal and retained last layer", () => {
   const s = new Studio();
@@ -99,8 +116,9 @@ test("capacity rejection, hidden refusal and retained last layer", () => {
     "capacity",
     (d) => (d.layers[0].marks = Array.from({ length: 1200 }, () => mark())),
   );
+  const full = structuredClone(s.doc);
   assert.throws(() => s.mark(mark()), /capacity/);
-  assert.equal(s.doc.layers[0].marks.length, 1200);
+  assert.deepEqual(s.doc, full);
   assert.throws(() => s.edit("delete", (d) => (d.layers = [])));
   s.edit("hide", (d) => (d.layers[0].visible = false));
   assert.throws(() => s.mark(mark()), /hidden/);

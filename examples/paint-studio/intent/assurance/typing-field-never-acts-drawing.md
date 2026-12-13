@@ -1,34 +1,35 @@
 ---
 {"id":"assurance:typing-field-never-acts-drawing"}
 ---
-# Typing in a field never acts on the drawing
+# Editing a field leaves drawing shortcuts idle
 
-Keys typed into a name, hex or numeric field stay in that field.
+When a field has focus, the artist can enter text or adjust a value
+without triggering a drawing shortcut.
 
 ## Holds under
 
-- focus in any input, textarea, select or editable element: the layer names, the document name, the color and hex fields and the sliders;
-- the help dialog being open.
-
-Typing a tool letter into a layer name and switching tools, or a shortcut deleting artwork while a field has focus, is a breach.
+The rule covers inputs, text areas, selects and editable elements,
+including document and layer names, color fields and sliders. The help
+dialog also suspends drawing shortcuts.
 
 ## Limits
 
-- Escape still cancels a drag in progress from anywhere; it changes no field.
-- It covers the studio's own shortcuts, not what the browser itself does with keys in a field.
+Escape still cancels a drag from anywhere. The browser can handle a
+key inside a field, for example to undo a text edit. That action must
+leave the drawing's history alone.
 
 ### Check typing-never-triggers-shortcuts
 
-**Claim.** Typing in a name, hex or numeric field never invokes a tool,
-history or zoom shortcut.
+**Claim.** Keys pressed in a name, hex or numeric field never invoke a
+tool, history or zoom shortcut.
 
-**Fails when.** Typing a tool letter in a layer-name or hex field switches
-tools, a letter pressed while a slider has focus changes the tool, or an undo,
-redo or zoom key pressed in a field changes the drawing or the zoom.
+**Fails when.** Typing a letter selects a different tool or pressing an
+undo, redo or zoom key affects the canvas.
 
-**Evidence.** A test that types each shortcut's key into a name field, the hex
-field and a numeric field, and after each reads the selected tool, the history
-counter and the zoom.
+**Evidence.** Start with an edit to undo and a different edit to redo.
+Focus each field in turn and try each shortcut. Read the selected
+tool, drawing history and zoom after each key. Try the same keys
+on the canvas to establish that the shortcuts work there.
 
 **Applied by.** test
 
@@ -40,6 +41,6 @@ counter and the zoom.
 
 ## Read against
 
-- behavior:brush-eraser-shapes-paint sha256:24f981819582d16d
-- behavior:undo-redo-restore-whole-edits sha256:2cdcbaf1a841b5dc
-- behavior:layers-can-added-selected sha256:536ed8a09baf9cc9
+- behavior:brush-eraser-shapes-paint sha256:5eea3575df139bb8
+- behavior:undo-redo-restore-whole-edits sha256:19d2202b68abd93a
+- behavior:layers-can-added-selected sha256:eceaf0cbc25925bc

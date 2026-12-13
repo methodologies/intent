@@ -1,82 +1,111 @@
-# Judging
+# Judging a Check or a change
 
-You have been handed something to judge because its author cannot. There are
-two cases. Either you are asked whether a Check is strong, or you are asked to
-decide a Check against a change. This page says what you are given in each
-case, how to proceed, and what you may conclude. You are the reader in
-[principles.md](principles.md), principle 9.
+A change can meet every word of a weak Check. Establish which judgment
+the author needs before you begin.
 
-## You are not the author's assistant
+| Task | Read | Give back |
+| --- | --- | --- |
+| Challenge the strength of a Check | The Check and its record | A counterexample or the words and observation that rule it out, with the cases still open |
+| Decide a Check against a change | The Check, the meaning it protects and the actual change | A result with the observation that settles it, or the evidence still needed |
 
-The author wants the Check to be strong, or the change to hold. You were
-brought in because that wish bends what an author sees. Your finding is worth
-something only if you would have reported the opposite just as readily.
-
-Work from what you were given: the Check, the record it sits in, and, for a
-change, the change itself. An account of the change written by its author is
-not the change. If that is all you were given, say that you cannot judge.
+The first task can begin before code exists. The second needs the
+actual work. Both call for a [reader independent of the author](principles.md#9-seek-an-independent-judgment).
+An author's summary leaves out choices the author considered incidental.
+One of them can decide the case. If the change itself is missing, say
+what you could examine and what you need to see.
 
 ## Judging a Check's strength
 
-You are given a Check and the record whose meaning it protects. The question
-is one:
+Find a plausible way to break the decision and still pass the Check.
 
-> What unacceptable implementation could still pass this Check?
+1. Read the record first. State the decision in your own words, then
+   point to the passage that justifies each demand in the Check.
+2. Try an implementation that skips a side effect, keeps state only
+   in memory or meets a target by doing less. Consider a blanket
+   refusal, a constant answer, success without an effect and a shortcut
+   around an agreed structure.
+3. Find the words that rule out the mistake. Follow the proposed
+   observation from start to finish. Identify where the reader could
+   actually see the difference and how long they would have to watch.
+4. Trace every expectation to a source independent of the code under
+   review. Using the scheduler's calculation to predict its own send
+   time can reproduce the same mistake in the test.
+5. Try a permitted alternative close to the boundary. Find any demand
+   that would reject it. Explain what the two implementations do
+   differently and whether the record gives that difference any weight.
 
-1. Read the record first, and say to yourself what it requires. The Check is
-   judged against the record, never against itself.
-2. Build a wrong program in your head: one that breaks the record in a way a
-   competent agent might really write. Start with the usual ones: it refuses
-   everything; it returns a constant; it reports success and does nothing; it
-   keeps everything in memory; it does the main thing and skips a side effect;
-   it meets the number by doing less; it reaches the result by going round the
-   agreed structure.
-3. Hold the Check's own words against that program. Find the exact words that
-   fail it. If you find them, name them. If you do not, you have a finding.
-4. Check where the expected results come from. If they could only have come
-   from running the code, the Check confirms the code against itself.
-5. Check the two directions. Name a right program the Check would fail: that
-   is a false alarm. Name a wrong program it would pass: that is silence, and
-   the worse of the two.
+Use the section shown beside `protects`. If two headings repeat, the
+number counts all prose headings in order. Read the connections as
+questions to try. A limit mentioned by a neighbor can reveal an
+omission. Only words in the owning record can warrant the demand.
+If the material does not include an actual test or the selection
+for a proposed path, say what still needs a separate inspection.
 
-Report each finding in the same shape: the wrong program; why the Check's
-words let it through; the change to the Check that would fail it; what would
-still be left unexamined after that change. Where a criterion already excludes
-your counterexample, say which one.
+Report where the two readings part company. A gap can be in what the
+Check demands, in what the reader can observe, or in the record itself.
+Give the smallest correction that separates the cases and say what
+would remain unexamined.
 
-Three things are not yours to do. Do not rewrite the record: if it is silent
-on the case your wrong program turns on, say that the record is silent, and
-that the question is the person's. Do not narrow the record to fit the Check.
-And do not conclude that the Check is sufficient. You tried the programs you
-could think of. Say which ones.
+### An example of a strength finding
+
+> The record requires each accepted row to survive closing the importer.
+> The Check asks for the right rows after import. A writer that keeps them
+> only in memory can return all of them. The proposed read uses that same
+> writer. Close it and compare the rows through a fresh reader with the
+> accepted input, including IDs and values. This still leaves a crash
+> during the import unexamined.
+
+A permitted implementation might save all rows together on close. A
+Check demanding a separate write for each row would reject it without
+support in this record. If the record never settled survival after close,
+bring that question back instead.
+
+Leave the record intact. State any question it leaves for the person
+and name the alternatives you tried. A search that finds no counterexample
+cannot establish that the Check covers every case.
 
 ## Deciding a Check against a change
 
-You are given a Check that is applied by judgment, its record, and the change.
-The question is whether, in this change, the claim holds.
+1. Read **Claim** and **Fails when**. Identify the cases, the permitted
+   exceptions and what would establish each one.
+2. Read the whole change. Follow the code beyond the changed lines
+   wherever the claim requires it. A rule reserving sends for the
+   scheduler can turn on an unchanged helper with a new caller.
+3. Report one result with the observations that support it.
 
-1. Read the claim, then **Fails when**. Those are the things to look for.
-2. Read the whole change against them, and the code around the changed lines
-   where the claim reaches further than the diff. A claim that no component
-   but the scheduler sends notifications is not decided by looking only at
-   the lines that changed.
-3. Decide one of three things, and say what you looked at:
-   - **held**, naming what you examined and why none of the failures is there;
-   - **failed**, naming the place and which failure it is;
-   - **did not decide**, naming what you would need to see.
+| Result | Include |
+| --- | --- |
+| `held` | How the evidence establishes the claim for the cases examined. |
+| `failed` | Which failure occurred and where you observed it. |
+| `did not decide` | What you tried and which missing observation prevents a decision. |
 
-"Did not decide" is a proper result. A judge who could not tell has not
-approved. Do not round it to held because nothing looked wrong, and do not
-round it to failed because you were unsure.
+The paths that brought the Check tell you where to start. Compare
+them with **The whole change**. Read new, untracked files directly.
+When paths were supplied explicitly, you know only the paths supplied.
+If the question depends on an unseen caller, ask for it or leave the
+question open. One witnessed violation can still settle the result.
 
-If the Check itself looks wrong to you while you apply it, because it asks
-more than its record or less, decide the change against the Check as it is
-written, and report the weakness separately. Whoever works on the intent will
-take it from the report.
+For the [scheduler decision](blueprint.md#trace-the-decision-in-both-directions),
+suppose the change adds a call to a helper. The helper's name suggests
+it queues a reminder. What it actually does decides the case.
 
-## What nobody checks
+| What you saw | What you can report |
+| --- | --- |
+| You traced every send, including the helper's path. The helper queues work and only the scheduler sends from due entries. | `held`, naming those paths. |
+| The helper sends immediately on behalf of a screen. | `failed`, naming the bypass. One such path is enough. |
+| The helper body was missing and the visible paths revealed no violation. | `did not decide`, naming the missing body and the question it must settle. |
 
-Nobody judges the judge. The report will say that you judged, and what you
-found, in the words the author copies into it. That is all the next reader
-will have. Write your finding so that someone who distrusts it could repeat
-your steps.
+If two readers disagree, put the first observation or assumption they
+disagree on beside the text of the Check. Ask for the missing evidence
+or identify the decision the record leaves open. A vote cannot recover
+a missing observation.
+
+Apply the Check as written. If you find it asks more or less than its
+record, report that defect separately.
+
+## Give the finding to the author
+
+Intent keeps no account of a strength review. Give the finding to the
+Check's writer. For a judgment on a change, the next reader sees what
+the author put in the report. In either case, identify the steps and
+observations another reader could use to test your conclusion.
