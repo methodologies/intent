@@ -30,3 +30,4 @@ export { rank, stems, queryStems, fieldsOf, proseOf, unique, sentences, excerpt 
 export { outOfDate, count } from './answer.mjs';
 export { explains, howApplied } from './render.mjs';
 export { readForm, changeFingerprint, reportBasis, formText, keptText } from './form.mjs';
+export { checkContext } from './check-context.mjs';

@@ -272,3 +272,29 @@ From the model: M113, M145–150, M219–224, M246.
    untracked files in the change separately so the judge also reads them.
 6. An empty line and the line `The author records your decision and
    your name in the report.`
+
+<a id="library-context"></a>
+
+## Library context
+
+From the model: M90–94, M105–118, M145–150, M167.
+
+A consumer can use `checkContext(project, id)` to read one Check
+in the project that owns it. The caller supplies a Project from
+`readProject`, checks its diagnostics and keeps the project identity.
+The same ID can occur in a different project. Return `null` for a
+missing Check. The function reads only the supplied Project and returns
+a detached JSON value with these fields.
+
+| Field | Contents |
+| --- | --- |
+| `check` | The Check fields from the project, including the record ID, line, hash and declared method |
+| `owner` | The record's `id`, project-relative `file`, `title`, `summary` and `meaningHash` |
+| `section` | Protected prose heading `name`, heading `line`, one-based prose section `number` and its `prose` lines joined with LF, excluding Check blocks. Before the first heading, name and line are null and number is zero. |
+| `method` | The method returned by `kindOf`, including `not stated` when absent |
+| `tests` | Copies of the ties in force from `testsInForce`, ordered by path, test and declaring Description ID in UTF-8 byte order |
+
+A change of method, section or active tests can leave the Check hash
+unchanged. Compare those fields separately when deciding whether to
+reuse an earlier interpretation. A tie identifies a test. A result for
+a particular change belongs in a [report](reports.md#results).

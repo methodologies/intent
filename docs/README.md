@@ -65,3 +65,29 @@ it settle the exact rules for [projects](../spec/project.md),
 [relations](../spec/relations.md), [reports](../spec/reports.md),
 [currency](../spec/currency.md), [Packs](../spec/packs.md),
 [presentation](../spec/presentation.md) and the [Portal](../spec/portal.md).
+
+## Use a Check in another tool
+
+The [Library context](../spec/checks.md#library-context) gives a tool
+the exact passage and active tests behind a Check. From a project using
+the installed package, a Node.js module can read the nearest collection
+without writing an index.
+
+```js
+import { checkContext, findRoot, readProject } from '@methodologies/intent';
+
+const root = findRoot(process.cwd());
+if (!root) throw new Error('Select a project with intent/intent.json.');
+const project = readProject(root, { index: false });
+if (project.diagnostics.some(d => d.severity === 'error')) {
+  throw new Error('Run intent validate and resolve the errors.');
+}
+const id = 'behavior:snoozed-reminder-comes-back-once:once-after-ten-minutes';
+const context = checkContext(project, id);
+if (context) console.log(context.section.prose, context.tests);
+```
+
+Save the collection's location relative to the repository with the context.
+Two collections can use the same ID. When comparing a saved interpretation
+with the present one, read the passage again if it moved. A link to a
+test tells you where to apply the Check. Run it to learn what happened.

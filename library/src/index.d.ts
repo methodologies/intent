@@ -388,3 +388,13 @@ export declare function changeFingerprint(root: string, base: string | null, pat
 export declare function reportBasis(project: Project, checks: (Check & { record: string })[]): CheckBasis[];
 export declare function formText(name: string, made: string, change: FormChange, checks: FormCheck[]): string;
 export declare function keptText(text: string, header: FormHeader, at: { kept: string; changeNow: string; changedChecks: string[] }): { text: string; codeMoved: boolean };
+
+/** One detached reading of a Check in the project that owns it. */
+export interface CheckContext {
+  check: Check & { record: string };
+  owner: Pick<KnownRecord, 'id' | 'file' | 'title' | 'summary' | 'meaningHash'>;
+  section: { name: string | null; number: number; line: number | null; prose: string };
+  method: ReturnType<typeof kindOf>;
+  tests: AppliesInForce[];
+}
+export declare function checkContext(project: Project, id: string): CheckContext | null;

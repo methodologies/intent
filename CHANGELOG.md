@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Tools can read a Check with the passage it protects, its method and
+  its active test ties through the Library's new `checkContext` function.
+  The result can travel with external evidence without applying the Check.
+
 ## 0.3.0
 
 - Agents can preview which Checks apply to a change and trace each one
